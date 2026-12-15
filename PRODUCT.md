@@ -14,11 +14,11 @@ Developers and power users on Ubuntu GNOME who keep re-copying a handful of comm
 
 ## Product Purpose
 
-Clip5 is a small floating clipboard-history HUD. It captures text copied to the CLIPBOARD selection, keeps up to five **Recents** and five **Pins**, and writes any **Entry** back to the clipboard in one click (**Copy-back**). It succeeds when re-copying something recent or standing takes one glance and one click, and it never gets in the way of the work in front of it.
+Clip5 is a small floating clipboard-history HUD. It captures text copied to the CLIPBOARD selection, keeps five **Recents** and five **Pins** by default (the **Recents Capacity** and **Pin Limit**, each configurable up to 20), and writes any **Entry** back to the clipboard in one click (**Copy-back**). It succeeds when re-copying something recent or standing takes one glance and one click, and it never gets in the way of the work in front of it.
 
 ## Positioning
 
-- **Tiny by design:** five Recents and five Pins, never an endless searchable history.
+- **Tiny by design:** five Recents and five Pins by default. The HUD never becomes an endless history; an opt-in, capped **Archive** of past Captures is reached only from the CLI.
 - **Always-visible HUD:** a floating, always-on-top surface you click once, not a menu you open first. It collapses to a **Pill**.
 - **Privacy-first:** a **Sensitive Filter** for private keys and user regexes, no network, telemetry or sync, content-free logs, and no keystroke injection or auto-paste.
 - **No Shell extension:** a plain app, so it survives GNOME upgrades that break extensions (unlike Clipboard Indicator or GPaste).
@@ -32,6 +32,7 @@ The HUD sits at the edge of the screen, above editors, terminals and browsers, o
 - Text only, from the CLIPBOARD selection. PRIMARY, images, files and rich formats are out of scope.
 - It rejects blank and whitespace-only text, text containing NUL and payloads over 64 KiB. A filtered item is skipped silently and never shown.
 - Clicking a card copies it and shows an inline "Copied!". The list never reorders under the pointer.
+- The **Archive** is off by default, capped (1000 records by default), and never shown on the HUD. Deleting or clearing Entries leaves it alone; only an explicit CLI command empties it.
 - **Pause** lasts for the session only. **Notices** explain why an action did not take effect.
 - Drag the header or the Pill to move the HUD. Its position is remembered and clamped to the workarea.
 - GTK4 is ruled out because it lacks the always-on-top, skip-taskbar and move-drag APIs. Native Wayland is unsupported.
@@ -51,7 +52,7 @@ There are no testimonials, user counts, benchmarks or press, so don't fabricate 
 ## Product Principles
 
 1. Stay out of the way: one glance and one click, with nothing moving under the pointer.
-2. Small on purpose: limits like five Recents and five Pins are features, not gaps to fill.
+2. Small on purpose: limits like five Recents and five Pins by default are features, not gaps to fill.
 3. Private by default: nothing leaves the machine, and filtered text is never shown or logged.
 4. Native and durable: a plain GTK app that follows GNOME conventions and outlasts Shell upgrades.
 
