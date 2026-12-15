@@ -47,6 +47,13 @@ window.clip5-hud .clip5-empty {
     font-size: 12px;
 }
 
+window.clip5-hud .clip5-section {
+    color: #8d8d99;
+    font-size: 10px;
+    font-weight: 700;
+    padding-top: 2px;
+}
+
 window.clip5-hud .clip5-card {
     background-color: #242428;
     border: 1px solid #34343a;
@@ -54,9 +61,19 @@ window.clip5-hud .clip5-card {
     padding: 7px 9px;
 }
 
+window.clip5-hud .clip5-card.clip5-pin {
+    background-color: #22303a;
+    border-color: #4a7fa8;
+}
+
 window.clip5-hud .clip5-card:hover {
     background-color: #2e2e34;
     border-color: #4b4b55;
+}
+
+window.clip5-hud .clip5-card.clip5-pin:hover {
+    background-color: #283a46;
+    border-color: #5f9ac5;
 }
 
 window.clip5-hud .clip5-card-text {
@@ -65,10 +82,46 @@ window.clip5-hud .clip5-card-text {
     color: #f2f2f5;
 }
 
+window.clip5-hud .clip5-pin-badge {
+    color: #7fb3d5;
+    font-size: 9px;
+    font-weight: 700;
+}
+
 window.clip5-hud .clip5-copied {
     color: #8ed18e;
     font-size: 11px;
     font-weight: 700;
+}
+
+window.clip5-hud .clip5-action {
+    background-color: transparent;
+    background-image: none;
+    border: none;
+    box-shadow: none;
+    color: #9a9aa6;
+    font-size: 11px;
+    font-weight: 600;
+    min-height: 0;
+    min-width: 0;
+    padding: 1px 5px;
+    text-shadow: none;
+}
+
+window.clip5-hud .clip5-action:hover {
+    background-color: #3a3a42;
+    border-radius: 3px;
+    color: #ffffff;
+}
+
+window.clip5-hud .clip5-delete:hover {
+    color: #ff8a8a;
+}
+
+window.clip5-hud .clip5-notice {
+    color: #e5b567;
+    font-size: 11px;
+    font-weight: 600;
 }
 
 window.clip5-hud separator {
@@ -85,6 +138,11 @@ class HudWindow(Gtk.Window):
         self,
         application: Gtk.Application | None = None,
         on_copy_back: Callable[[str], None] | None = None,
+        *,
+        on_pin: Callable[[str], bool] | None = None,
+        on_unpin: Callable[[str], bool] | None = None,
+        on_delete: Callable[[str], bool] | None = None,
+        on_clear_all: Callable[[], None] | None = None,
     ) -> None:
         super().__init__(
             title=constants.APP_NAME,
@@ -94,7 +152,13 @@ class HudWindow(Gtk.Window):
         self._placed = False
         self._clamp_source: int | None = None
         self._on_copy_back = on_copy_back if on_copy_back is not None else self._ignore_copy_back
-        self._view = HudView(self._on_copy_back)
+        self._view = HudView(
+            self._on_copy_back,
+            on_pin=on_pin,
+            on_unpin=on_unpin,
+            on_delete=on_delete,
+            on_clear_all=on_clear_all,
+        )
         self._configure_window()
         self._install_style()
         self.add(self._view)

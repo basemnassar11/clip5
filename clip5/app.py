@@ -92,6 +92,10 @@ class Clip5Application(Gtk.Application):
             self._window = HudWindow(
                 application=self,
                 on_copy_back=self._controller.copy_back,
+                on_pin=self._controller.pin,
+                on_unpin=self._controller.unpin,
+                on_delete=self._controller.delete,
+                on_clear_all=self._controller.clear_all,
             )
             self._controller.subscribe(self._window.render)
             self._window.render(self._controller.snapshot())
