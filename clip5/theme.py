@@ -71,6 +71,36 @@ window.clip5-hud .clip5-copied {
     font-weight: 700;
 }
 
+window.clip5-hud .clip5-pause-button {
+    background-color: #2e2e34;
+    background-image: none;
+    border: 1px solid #4b4b55;
+    border-radius: 4px;
+    color: #f2f2f5;
+    font-size: 11px;
+    font-weight: 600;
+    padding: 1px 8px;
+}
+
+window.clip5-hud .clip5-pause-button:hover {
+    background-color: #3a3a42;
+    border-color: #5f5f6b;
+}
+
+window.clip5-hud .clip5-paused-indicator {
+    background-color: #4a3a10;
+    border-radius: 3px;
+    color: #f5c451;
+    font-size: 9px;
+    font-weight: 700;
+    padding: 1px 6px;
+}
+
+window.clip5-hud .clip5-paused .clip5-title,
+window.clip5-hud .clip5-paused .clip5-count {
+    color: #f5c451;
+}
+
 window.clip5-hud separator {
     background-color: #34343a;
     min-height: 1px;
@@ -128,6 +158,36 @@ window.clip5-hud .clip5-copied {
     color: #1a7f37;
     font-size: 11px;
     font-weight: 700;
+}
+
+window.clip5-hud .clip5-pause-button {
+    background-color: #ffffff;
+    background-image: none;
+    border: 1px solid #c3c3cd;
+    border-radius: 4px;
+    color: #1c1c1f;
+    font-size: 11px;
+    font-weight: 600;
+    padding: 1px 8px;
+}
+
+window.clip5-hud .clip5-pause-button:hover {
+    background-color: #ededf2;
+    border-color: #a8a8b4;
+}
+
+window.clip5-hud .clip5-paused-indicator {
+    background-color: #fbe9bd;
+    border-radius: 3px;
+    color: #7a5200;
+    font-size: 9px;
+    font-weight: 700;
+    padding: 1px 6px;
+}
+
+window.clip5-hud .clip5-paused .clip5-title,
+window.clip5-hud .clip5-paused .clip5-count {
+    color: #8a5a00;
 }
 
 window.clip5-hud separator {

@@ -15,9 +15,11 @@ from pathlib import Path
 import pytest
 
 from clip5.capture import CaptureGate, LoopGuard
+from clip5.config import Config
 from clip5.controller import ClipController
 from clip5.engine import HistoryEngine
 from clip5.models import HUDState
+from clip5.sensitive import SensitiveFilter
 from clip5.storage import HistoryStore
 
 
@@ -106,6 +108,7 @@ class ControllerHarness:
     clock: FakeClock
     scheduler: FakeScheduler
     store: HistoryStore
+    filter: SensitiveFilter
     states: list[HUDState] = field(default_factory=list)
 
 
@@ -153,15 +156,22 @@ def make_controller(
         loop_window_seconds: float = 2.0,
         history_store: HistoryStore | None = None,
         scheduler_override: FakeScheduler | None = None,
+        config: Config | None = None,
     ) -> ControllerHarness:
         active_store = history_store if history_store is not None else store
         active_scheduler = scheduler_override if scheduler_override is not None else scheduler
+        active_config = config if config is not None else Config()
+        active_filter = SensitiveFilter(
+            enabled=active_config.sensitive_filter_enabled,
+            patterns=active_config.filter_patterns,
+        )
         controller = ClipController(
             monitor=monitor,
             clipboard=clipboard,
             engine=HistoryEngine(capacity=capacity, clock=clock),
             gate=CaptureGate(),
             loop_guard=LoopGuard(window_seconds=loop_window_seconds, clock=clock),
+            filter=active_filter,
             schedule=active_scheduler,
             store=active_store,
         )
@@ -172,6 +182,7 @@ def make_controller(
             clock=clock,
             scheduler=active_scheduler,
             store=active_store,
+            filter=active_filter,
         )
         controller.subscribe(harness.states.append)
         controller.start()

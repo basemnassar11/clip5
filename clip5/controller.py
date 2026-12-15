@@ -15,6 +15,7 @@ from . import constants
 from .capture import CaptureGate, ClipboardMonitor, ClipboardWriter, LoopGuard
 from .engine import HistoryEngine
 from .models import HUDState
+from .sensitive import SensitiveFilter
 from .storage import HistoryStore
 
 Scheduler: TypeAlias = Callable[[float, Callable[[], None]], object]
@@ -31,6 +32,7 @@ class ClipController:
         engine: HistoryEngine,
         gate: CaptureGate | None = None,
         loop_guard: LoopGuard | None = None,
+        filter: SensitiveFilter | None = None,
         schedule: Scheduler | None = None,
         store: HistoryStore | None = None,
     ) -> None:
@@ -39,11 +41,13 @@ class ClipController:
         self._engine = engine
         self._gate = gate if gate is not None else CaptureGate()
         self._loop_guard = loop_guard if loop_guard is not None else LoopGuard()
+        self._filter = filter if filter is not None else SensitiveFilter()
         self._schedule = schedule
         self._store = store
         self._listeners: list[Callable[[HUDState], None]] = []
         self._copied_text: str | None = None
         self._visible = True
+        self._paused = False
         self._started = False
         self._confirmation_serial = 0
         self._history_dirty = False
@@ -68,8 +72,32 @@ class ClipController:
         """Write pending history immediately."""
         self._save_now()
 
+    def pause(self) -> None:
+        """Stop Capturing new clipboard text for the rest of the session."""
+        if self._paused:
+            return
+        self._paused = True
+        self._notify()
+
+    def resume(self) -> None:
+        """Allow Capture again without reading the current clipboard."""
+        if not self._paused:
+            return
+        self._paused = False
+        self._notify()
+
+    def toggle_pause(self) -> None:
+        if self._paused:
+            self.resume()
+        else:
+            self.pause()
+
     def on_clipboard_text(self, payload: object) -> None:
+        if self._paused:
+            return
         if not isinstance(payload, str) or not self._gate.accepts(payload):
+            return
+        if self._filter.is_sensitive(payload):
             return
         if self._loop_guard.suppresses(payload):
             return
@@ -98,7 +126,7 @@ class ClipController:
         return HUDState(
             recents=self._engine.entries(),
             pins=(),
-            paused=False,
+            paused=self._paused,
             copied_text=self._copied_text,
             visible=self._visible,
         )

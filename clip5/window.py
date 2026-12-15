@@ -50,6 +50,7 @@ class HudWindow(Gtk.Window):
         self,
         application: Gtk.Application | None = None,
         on_copy_back: Callable[[str], None] | None = None,
+        on_toggle_pause: Callable[[], None] | None = None,
         initial_position: tuple[int, int] | None = None,
         on_position_changed: Callable[[int, int], None] | None = None,
     ) -> None:
@@ -70,7 +71,11 @@ class HudWindow(Gtk.Window):
         self._monitor_handlers: list[tuple[Gdk.Monitor, int]] = []
 
         self._on_copy_back = on_copy_back if on_copy_back is not None else self._ignore_copy_back
-        self._view = HudView(self._on_copy_back, on_drag_start=self._begin_move_drag)
+        self._view = HudView(
+            self._on_copy_back,
+            on_drag_start=self._begin_move_drag,
+            on_toggle_pause=on_toggle_pause,
+        )
         self._theme = ThemeController(self)
         self._configure_window()
         self.add(self._view)
