@@ -30,6 +30,7 @@ from .gtk_clipboard import GtkClipboardMonitor, GtkClipboardWriter
 from .logging import ApplicationLog, create_log
 from .sensitive import SensitiveFilter
 from .storage import HistoryStore
+from .tray import Clip5Tray
 from .window import HudWindow
 
 
@@ -58,6 +59,7 @@ class Clip5Application(Gtk.Application):
         )
         self._window: HudWindow | None = None
         self._controller: ClipController | None = None
+        self._tray: Clip5Tray | None = None
         self._config_store = ConfigStore()
         self._config = Config()
         self._sensitive_filter = SensitiveFilter()
@@ -197,6 +199,18 @@ class Clip5Application(Gtk.Application):
             self._controller.subscribe(self._window.render)
             self._window.render(self._controller.snapshot())
         self._controller.start()
+        if self._tray is None:
+            self._tray = Clip5Tray(
+                on_show=self._controller.show,
+                on_hide=self._controller.hide,
+                on_pause=self._controller.pause,
+                on_resume=self._controller.resume,
+                on_clear=self._controller.clear_all,
+                on_quit=self.quit,
+                log=self._log,
+            )
+            self._controller.subscribe(self._tray.render)
+            self._tray.render(self._controller.snapshot())
         return self._window
 
     def _request_quit(self) -> None:
@@ -212,6 +226,9 @@ class Clip5Application(Gtk.Application):
             self._window.destroy()
             self._window = None
         self._remove_signal_handlers()
+        if self._tray is not None:
+            self._tray.stop()
+            self._tray = None
         if self._controller is not None:
             self._controller.stop()
         self._log.info("shutdown")
