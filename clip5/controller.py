@@ -8,10 +8,13 @@ snapshot and subscriber notifications.
 
 from __future__ import annotations
 
+import sqlite3
 from collections.abc import Callable
+from pathlib import Path
 from typing import TypeAlias
 
 from . import constants
+from .archive import Archive
 from .capture import Capture, ClipboardMonitor, ClipboardWriter, LoopGuard, OutcomeKind
 from .config import Config
 from .engine import HistoryEngine
@@ -36,11 +39,13 @@ class ClipController:
         config: Config,
         wall_clock: Callable[[], float],
         monotonic_clock: Callable[[], float],
+        archive_path: Path,
     ) -> None:
         """Take only real adapters, configuration and two clocks.
 
         The wall clock stamps Entries; the monotonic clock times the Loop Guard
-        window. The in-process parts are built here, not injected.
+        window. The in-process parts are built here, not injected, including
+        the Archive at ``archive_path``, which is touched only when enabled.
         """
         self._monitor = monitor
         self._clipboard = clipboard
@@ -54,6 +59,10 @@ class ClipController:
             patterns=config.filter_patterns,
         )
         self._capture = Capture(self._engine, self._filter, LoopGuard(clock=monotonic_clock))
+        self._wall_clock = wall_clock
+        self._archive = (
+            Archive(archive_path, config.archive_max_records) if config.archive_enabled else None
+        )
         self._schedule = schedule
         self._store = store
         self._event_log = event_log
@@ -77,6 +86,7 @@ class ClipController:
         if self._started:
             return
         restored = self._restore_history()
+        self._archive_safely(lambda archive: archive.open())
         self._monitor.start(self.on_clipboard_text)
         self._started = True
         if restored:
@@ -87,6 +97,8 @@ class ClipController:
             self._monitor.stop()
             self._started = False
         self.flush()
+        if self._archive is not None:
+            self._archive.close()
 
     def flush(self) -> None:
         """Write pending history immediately."""
@@ -151,6 +163,9 @@ class ClipController:
         outcome = self._capture.decide(payload, paused=self._paused)
         if outcome.kind is OutcomeKind.SKIPPED:
             return self._record(f"capture-skipped:{outcome.reason}")
+        assert isinstance(payload, str)
+        now = self._wall_clock()
+        self._archive_safely(lambda archive: archive.record(payload, now))
         self._history_changed()
 
     def pin(self, text: str) -> bool:
@@ -290,6 +305,15 @@ class ClipController:
             return
         self._notice = None
         self._notify()
+
+    def _archive_safely(self, action: Callable[[Archive], None]) -> None:
+        """Run an Archive write; a failure is logged by type and never reaches the HUD."""
+        if self._archive is None:
+            return
+        try:
+            action(self._archive)
+        except (sqlite3.Error, OSError) as error:
+            self._record(f"archive-failed:{type(error).__name__}")
 
     def _record(self, event: str) -> None:
         """Report a content-free decision; never the text behind it."""

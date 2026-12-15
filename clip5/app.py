@@ -21,6 +21,7 @@ gi.require_version("Gtk", "3.0")
 from gi.repository import Gio, GLib, Gtk
 
 from . import __version__, constants
+from .archive import default_archive_path
 from .cli import Command, CommandLineError, apply_command, parse_command
 from .config import Config, ConfigStore
 from .controller import ClipController
@@ -87,6 +88,7 @@ class Clip5Application(Gtk.Application):
             config=self._config,
             wall_clock=time.time,
             monotonic_clock=time.monotonic,
+            archive_path=default_archive_path(),
         )
 
     def _log_decision(self, event: str) -> None:

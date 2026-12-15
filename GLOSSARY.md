@@ -13,15 +13,24 @@ The act of accepting clipboard text into Clip5 as an **Entry**, after the **Sens
 _Avoid_: Record, listen, sniff, poll
 
 **Recents**:
-The five most recently **Captured** **Entries** that are not **Pins**, ordered newest first. A sixth such **Entry** evicts the oldest one.
+The most recently **Captured** **Entries** that are not **Pins**, ordered newest first, up to the **Recents Capacity**. One more such **Entry** evicts the oldest one.
 _Avoid_: History, buffer, queue, stack
+
+**Recents Capacity**:
+The user-chosen maximum number of **Recents**, five by default.
+_Avoid_: Size, limit, history length
 
 **Pin**:
 An **Entry** the user has protected from eviction. **Pins** are displayed above **Recents** and do not occupy **Recents** slots.
 _Avoid_: Favorite, bookmark, lock, saved item
 
 **Pin Limit**:
-The maximum of five **Pins** that may exist at once.
+The user-chosen maximum number of **Pins** that may exist at once, five by default.
+_Avoid_: Pin capacity, max pins
+
+**Archive**:
+An opt-in, size-capped record of past **Captures** that outlives eviction from **Recents**, holding one record per distinct text. It is off by default, is not shown on the **HUD**, and is emptied only on explicit request, never by deleting or clearing **Entries**.
+_Avoid_: History, log, database, backup
 
 **Copy-back**:
 Writing an existing **Entry** to the system clipboard from the **HUD**.

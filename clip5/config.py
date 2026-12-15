@@ -35,6 +35,8 @@ class Config:
     filter_patterns: tuple[str, ...] = ()
     recents_capacity: int = DEFAULT_LIMIT
     pin_limit: int = DEFAULT_LIMIT
+    archive_enabled: bool = False
+    archive_max_records: int = DEFAULT_ARCHIVE_MAX_RECORDS
 
     @property
     def position(self) -> tuple[int, int] | None:
@@ -61,9 +63,12 @@ def _valid_coordinate(value: object) -> bool:
 
 def _limit(value: object) -> int:
     """A Recents Capacity or Pin Limit: an integer 1-20, else the default five."""
-    if isinstance(value, int) and not isinstance(value, bool) and 1 <= value <= MAX_LIMIT:
-        return value
-    return DEFAULT_LIMIT
+    value = _positive(value, DEFAULT_LIMIT)
+    return value if value <= MAX_LIMIT else DEFAULT_LIMIT
+
+
+def _positive(value: object, default: int) -> int:
+    return value if isinstance(value, int) and not isinstance(value, bool) and value > 0 else default
 
 
 def _config_from_mapping(data: Mapping[str, Any]) -> Config:
@@ -91,6 +96,8 @@ def _config_from_mapping(data: Mapping[str, Any]) -> Config:
         filter_patterns=patterns,
         recents_capacity=_limit(data.get("recents_capacity")),
         pin_limit=_limit(data.get("pin_limit")),
+        archive_enabled=data.get("archive_enabled") is True,
+        archive_max_records=_positive(data.get("archive_max_records"), DEFAULT_ARCHIVE_MAX_RECORDS),
     )
 
 
@@ -125,6 +132,8 @@ class ConfigStore:
             "filter_patterns": list(config.filter_patterns),
             "recents_capacity": config.recents_capacity,
             "pin_limit": config.pin_limit,
+            "archive_enabled": config.archive_enabled,
+            "archive_max_records": config.archive_max_records,
         }
         private_files.write_private_file(
             self._path, json.dumps(payload, indent=2, sort_keys=True) + "\n"

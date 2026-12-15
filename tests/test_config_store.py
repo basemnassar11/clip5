@@ -128,3 +128,21 @@ def test_limits_load_and_round_trip(tmp_path: Path, key: str, value: int) -> Non
 def test_bad_limits_fall_back_to_five(tmp_path: Path, key: str, value: object) -> None:
     document = {} if value is None else {key: value}
     assert getattr(write(tmp_path / "config.json", document).load(), key) == 5
+
+
+def test_archive_settings_load_and_round_trip(tmp_path: Path) -> None:
+    store = write(tmp_path / "config.json", {"archive_enabled": True, "archive_max_records": 50})
+    config = store.load()
+    assert (config.archive_enabled, config.archive_max_records) == (True, 50)
+
+    store.save(config)
+    assert store.load() == config
+
+
+@pytest.mark.parametrize(
+    "document",
+    [{}, {"archive_enabled": "yes", "archive_max_records": True}, {"archive_max_records": 0}, {"archive_max_records": 2.5}],
+)
+def test_archive_settings_fall_back_to_off_and_1000(tmp_path: Path, document: dict[str, object]) -> None:
+    config = write(tmp_path / "config.json", document).load()
+    assert (config.archive_enabled, config.archive_max_records) == (False, 1000)

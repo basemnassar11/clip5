@@ -139,6 +139,11 @@ def history_path(tmp_path: Path) -> Path:
 
 
 @pytest.fixture
+def archive_path(tmp_path: Path) -> Path:
+    return tmp_path / "clip5" / "archive.db"
+
+
+@pytest.fixture
 def store(history_path: Path) -> HistoryStore:
     return HistoryStore(history_path)
 
@@ -156,6 +161,7 @@ def make_controller(
     clipboard: FakeClipboard,
     store: HistoryStore,
     scheduler: FakeScheduler,
+    archive_path: Path,
 ) -> Callable[..., ControllerHarness]:
     def factory(
         *,
@@ -176,6 +182,7 @@ def make_controller(
             config=active_config,
             wall_clock=clock,
             monotonic_clock=monotonic,
+            archive_path=archive_path,
         )
         harness = ControllerHarness(
             controller=controller,
