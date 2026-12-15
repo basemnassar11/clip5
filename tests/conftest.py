@@ -157,6 +157,7 @@ def make_controller(
         history_store: HistoryStore | None = None,
         scheduler_override: FakeScheduler | None = None,
         config: Config | None = None,
+        event_log: Callable[[str], None] | None = None,
     ) -> ControllerHarness:
         active_store = history_store if history_store is not None else store
         active_scheduler = scheduler_override if scheduler_override is not None else scheduler
@@ -174,6 +175,7 @@ def make_controller(
             filter=active_filter,
             schedule=active_scheduler,
             store=active_store,
+            event_log=event_log,
         )
         harness = ControllerHarness(
             controller=controller,
