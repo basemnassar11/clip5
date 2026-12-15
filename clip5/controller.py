@@ -191,11 +191,10 @@ class ClipController:
         self._copied_text = text
         self._confirmation_serial += 1
         serial = self._confirmation_serial
-        if self._schedule is not None:
-            self._schedule(
-                constants.CONFIRMATION_SECONDS,
-                lambda: self._expire_confirmation(serial),
-            )
+        self._schedule(
+            constants.CONFIRMATION_SECONDS,
+            lambda: self._expire_confirmation(serial),
+        )
         self._notify()
 
     def clear_confirmation(self) -> None:
@@ -231,18 +230,11 @@ class ClipController:
         self._notify()
 
     def _restore_history(self) -> bool:
-        if self._store is None:
-            return False
         history = self._store.load()
         self._engine.restore(history.recents, history.pins)
         return bool(history.recents or history.pins)
 
     def _schedule_save(self) -> None:
-        if self._store is None:
-            return
-        if self._schedule is None:
-            self._save_now()
-            return
         self._save_serial += 1
         serial = self._save_serial
         self._schedule(
@@ -257,7 +249,7 @@ class ClipController:
 
     def _save_now(self) -> None:
         self._save_serial += 1
-        if self._store is None or not self._history_dirty:
+        if not self._history_dirty:
             return
         try:
             self._store.save(self._engine.entries(), self._engine.pins())
