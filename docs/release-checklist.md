@@ -47,7 +47,7 @@ These require a logged-in GNOME session and a human at the display. The code and
 - [ ] Sensitive Filter: a PEM/OpenSSH private-key block is skipped; a user regex is applied; invalid regex warning is content-free.
 - [ ] Window-manager close: Alt+F4 on the focused HUD hides it (no destroy); the tray then offers "Show HUD", and the tray, shortcut and CLI show it again.
 - [ ] Collapse/Pill: click expands, drag moves, count and pause dot are accurate.
-- [ ] Position: drag the header, restart, confirm the position; move a monitor/change resolution and confirm clamping.
+- [ ] Position: drag the header, restart, confirm the position; move a monitor/change resolution and confirm clamping. After unplugging the monitor that held the HUD, confirm it appears in the bottom-right corner of the primary monitor.
 - [ ] Theme: switch GNOME dark/light; HUD updates without restart.
 - [ ] Tray: icon appears; Show/Hide, Pause/Resume, Clear All, Global shortcut, Start at login, Quit all work.
 - [ ] Shortcut: install, press `Super+Shift+V` while a native Wayland app is focused, confirm toggle; uninstall.

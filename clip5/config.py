@@ -1,26 +1,24 @@
 """Versioned, private user configuration for Clip5.
 
-The configuration is a small JSON document owned by the user. Missing files
-fall back to defaults, malformed files are set aside instead of being silently
-overwritten, and every save is atomic with private permissions.
+The configuration is a small JSON document owned by the user. This module owns
+only the schema mapping; file safety (paths, set-aside, atomic private writes)
+lives in ``private_files``. A missing version is accepted on purpose so
+hand-written files work; a wrong version is set aside.
 """
 
 from __future__ import annotations
 
 import json
-import os
-import time
 from collections.abc import Mapping
-from contextlib import suppress
 from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any
 
+from . import private_files
+
 CONFIG_VERSION = 1
 CONFIG_DIR_NAME = "clip5"
 CONFIG_FILE_NAME = "config.json"
-CONFIG_DIR_MODE = 0o700
-CONFIG_FILE_MODE = 0o600
 MAX_WINDOW_COORDINATE = 32_767
 
 
@@ -45,10 +43,7 @@ class Config:
 
 def default_config_path(environ: Mapping[str, str] | None = None) -> Path:
     """Return ``$XDG_CONFIG_HOME/clip5/config.json`` with a home fallback."""
-    source = os.environ if environ is None else environ
-    configured = source.get("XDG_CONFIG_HOME", "").strip()
-    root = Path(configured) if configured else Path.home() / ".config"
-    return root / CONFIG_DIR_NAME / CONFIG_FILE_NAME
+    return private_files.xdg_config_home(environ) / CONFIG_DIR_NAME / CONFIG_FILE_NAME
 
 
 def _valid_coordinate(value: object) -> bool:
@@ -96,30 +91,15 @@ class ConfigStore:
         return self._path
 
     def load(self) -> Config:
-        """Read the configuration, quarantining a corrupt file."""
-        try:
-            raw = self._path.read_text(encoding="utf-8")
-        except FileNotFoundError:
+        """Read the configuration, setting a corrupt or wrong-version file aside."""
+        document = private_files.read_json_object(self._path)
+        if document is None:
             return Config()
-        except UnicodeDecodeError:
-            self._quarantine()
+        version = document.get("version", CONFIG_VERSION)
+        if isinstance(version, bool) or version != CONFIG_VERSION:
+            private_files.set_aside(self._path)
             return Config()
-        except OSError:
-            return Config()
-
-        try:
-            data = json.loads(raw)
-        except json.JSONDecodeError:
-            self._quarantine()
-            return Config()
-        if not isinstance(data, dict):
-            self._quarantine()
-            return Config()
-        version = data.get("version", CONFIG_VERSION)
-        if version != CONFIG_VERSION:
-            self._quarantine()
-            return Config()
-        return _config_from_mapping(data)
+        return _config_from_mapping(document)
 
     def save(self, config: Config) -> None:
         """Write the configuration atomically with mode 0600."""
@@ -130,37 +110,6 @@ class ConfigStore:
             "sensitive_filter_enabled": config.sensitive_filter_enabled,
             "filter_patterns": list(config.filter_patterns),
         }
-        data = json.dumps(payload, indent=2, sort_keys=True).encode("utf-8") + b"\n"
-
-        directory = self._path.parent
-        directory.mkdir(mode=CONFIG_DIR_MODE, parents=True, exist_ok=True)
-        with suppress(OSError):
-            os.chmod(directory, CONFIG_DIR_MODE)
-
-        temporary = directory / f".{self._path.name}.{os.getpid()}.{time.time_ns()}.tmp"
-        descriptor = os.open(
-            temporary,
-            os.O_WRONLY | os.O_CREAT | os.O_EXCL,
-            CONFIG_FILE_MODE,
+        private_files.write_private_file(
+            self._path, json.dumps(payload, indent=2, sort_keys=True) + "\n"
         )
-        try:
-            with os.fdopen(descriptor, "wb") as handle:
-                handle.write(data)
-                handle.flush()
-                os.fsync(handle.fileno())
-            os.replace(temporary, self._path)
-        finally:
-            with suppress(FileNotFoundError):
-                temporary.unlink()
-        with suppress(OSError):
-            os.chmod(self._path, CONFIG_FILE_MODE)
-
-    def _quarantine(self) -> None:
-        stamp = time.strftime("%Y%m%d-%H%M%S", time.localtime())
-        target = self._path.with_name(f"{self._path.name}.corrupt-{stamp}")
-        counter = 1
-        while target.exists():
-            target = self._path.with_name(f"{self._path.name}.corrupt-{stamp}-{counter}")
-            counter += 1
-        with suppress(OSError):
-            os.replace(self._path, target)

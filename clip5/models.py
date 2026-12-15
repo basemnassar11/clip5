@@ -48,7 +48,7 @@ class HUDState:
     paused: bool = False
     copied_text: str | None = None
     notice: str | None = None
-    visible: bool = True
+    visible: bool = False
     pin_limit_reached: bool = False
     collapsed: bool = False
 

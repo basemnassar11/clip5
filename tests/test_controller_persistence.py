@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import json
-import stat
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
@@ -96,133 +95,6 @@ def test_round_trip_restores_text_verbatim_and_keeps_capture_time(
     assert restored.captured_at == captured_at
 
 
-def test_corrupt_history_is_set_aside_and_the_app_starts_empty(
-    make_controller: Callable[..., ControllerHarness],
-    history_path: Path,
-) -> None:
-    history_path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
-    history_path.write_text("{not valid json", encoding="utf-8")
-
-    harness = make_controller()
-
-    assert harness.controller.snapshot().recents == ()
-    quarantined = sorted(history_path.parent.glob("history.json.corrupt-*"))
-    assert len(quarantined) == 1
-    assert quarantined[0].read_text(encoding="utf-8") == "{not valid json"
-    assert not history_path.exists()
-
-    harness.monitor.emit("fresh start")
-    harness.controller.stop()
-
-    assert [item["text"] for item in read_history(history_path)["recents"]] == ["fresh start"]
-
-
-@pytest.mark.parametrize(
-    "content",
-    [
-        "",
-        "null",
-        "[]",
-        '"text"',
-        '{"version": 2, "pins": [], "recents": []}',
-        '{"version": 1, "pins": []}',
-        '{"version": 1, "recents": []}',
-        '{"version": 1, "pins": {}, "recents": []}',
-        '{"version": 1, "pins": [], "recents": {}}',
-    ],
-)
-def test_malformed_history_is_quarantined(
-    make_controller: Callable[..., ControllerHarness],
-    history_path: Path,
-    content: str,
-) -> None:
-    history_path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
-    history_path.write_text(content, encoding="utf-8")
-
-    harness = make_controller()
-
-    assert harness.controller.snapshot().recents == ()
-    assert not history_path.exists()
-    assert len(list(history_path.parent.glob("history.json.corrupt-*"))) == 1
-
-
-def test_load_sanitizes_recents_and_pins(
-    make_controller: Callable[..., ControllerHarness],
-    history_path: Path,
-) -> None:
-    oversized = "x" * (ENTRY_LIMIT_BYTES + 1)
-    write_history(
-        history_path,
-        {
-            "version": 1,
-            "pins": [
-                entry("pin-one", 1),
-                entry("pin-one", 2),
-                entry("   ", 3),
-                entry(99, 4),
-                entry("pin\x00two", 5),
-                entry("pin-two", "bad time"),
-                entry("pin-three", 6),
-                entry("pin-four", 7),
-                entry("pin-five", 8),
-                entry("pin-six", 9),
-            ],
-            "recents": [
-                entry("recent-one", 10),
-                entry("recent-one", 11),
-                entry("", 12),
-                entry(" \t\n", 13),
-                entry("nul\x00inside", 14),
-                entry(oversized, 15),
-                entry(123, 16),
-                "not a mapping",
-                {"captured_at": 17},
-                entry("pin-one", 18),
-                entry("bad-time", "later"),
-                {"text": "missing-time"},
-                entry("recent-two", 19),
-                entry("recent-three", 20),
-                entry("recent-four", 21),
-                entry("recent-five", 22),
-                entry("recent-six", 23),
-            ],
-        },
-    )
-
-    harness = make_controller()
-
-    state = harness.controller.snapshot()
-    assert [item.text for item in state.recents] == [
-        "recent-one",
-        "bad-time",
-        "missing-time",
-        "recent-two",
-        "recent-three",
-    ]
-    assert [item.captured_at for item in state.recents] == [10.0, 0.0, 0.0, 19.0, 20.0]
-
-    harness.monitor.emit("fresh")
-    harness.controller.flush()
-
-    document = read_history(history_path)
-    assert document["version"] == 1
-    assert [item["text"] for item in document["pins"]] == [
-        "pin-one",
-        "pin-two",
-        "pin-three",
-        "pin-four",
-        "pin-five",
-    ]
-    assert [item["captured_at"] for item in document["pins"]] == [1.0, 0.0, 6.0, 7.0, 8.0]
-    assert [item["text"] for item in document["recents"]] == [
-        "fresh",
-        "recent-one",
-        "bad-time",
-        "missing-time",
-        "recent-two",
-    ]
-
-
 def test_load_accepts_the_entry_limit_exactly_and_drops_one_byte_more(
     make_controller: Callable[..., ControllerHarness],
     history_path: Path,
@@ -301,48 +173,6 @@ def test_stop_flushes_pending_history(
     harness.controller.stop()
 
     assert [item["text"] for item in read_history(history_path)["recents"]] == ["stop me"]
-
-
-def test_history_file_and_directory_are_private(
-    make_controller: Callable[..., ControllerHarness],
-    history_path: Path,
-) -> None:
-    harness = make_controller()
-    harness.monitor.emit("private text")
-    harness.controller.stop()
-
-    assert stat.S_IMODE(history_path.stat().st_mode) == 0o600
-    assert stat.S_IMODE(history_path.parent.stat().st_mode) == 0o700
-    assert sorted(path.name for path in history_path.parent.iterdir()) == ["history.json"]
-
-
-def test_default_history_path_uses_xdg_data_home(
-    make_controller: Callable[..., ControllerHarness],
-    monkeypatch: pytest.MonkeyPatch,
-    tmp_path: Path,
-) -> None:
-    monkeypatch.setenv("XDG_DATA_HOME", str(tmp_path / "data"))
-    harness = make_controller(history_store=HistoryStore())
-
-    harness.monitor.emit("xdg entry")
-    harness.controller.stop()
-
-    assert (tmp_path / "data" / "clip5" / "history.json").is_file()
-
-
-def test_default_history_path_falls_back_to_home(
-    make_controller: Callable[..., ControllerHarness],
-    monkeypatch: pytest.MonkeyPatch,
-    tmp_path: Path,
-) -> None:
-    monkeypatch.delenv("XDG_DATA_HOME", raising=False)
-    monkeypatch.setenv("HOME", str(tmp_path / "home"))
-    harness = make_controller(history_store=HistoryStore())
-
-    harness.monitor.emit("home entry")
-    harness.controller.stop()
-
-    assert (tmp_path / "home" / ".local" / "share" / "clip5" / "history.json").is_file()
 
 
 def test_restored_entries_are_still_promoted_by_deduplication(

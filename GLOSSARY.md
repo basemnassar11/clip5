@@ -40,7 +40,7 @@ A session-scoped state in which clipboard text is not **Captured**. Existing **E
 _Avoid_: Incognito, disable, stop
 
 **Sensitive Filter**:
-A configurable set of patterns that marks clipboard text as ineligible for **Capture**.
+A configurable set of patterns that marks clipboard text as ineligible for **Capture**. It applies only at **Capture**: existing **Entries** that match a newly added pattern remain until the user deletes them.
 _Avoid_: Blacklist, blocklist, denylist, scrubber
 
 **HUD**:

@@ -1,21 +1,18 @@
 """Versioned JSON history storage.
 
-The store owns the history file: load-time sanitization, atomic writes with
-private modes, and quarantine of corrupt or malformed documents. It has no GTK
-imports and never logs clipboard content.
+The store owns the history schema: the version check, the shape of Pins and
+Recents, and Entry mapping. File safety lives in ``private_files``. It has no
+GTK imports and never logs clipboard content.
 """
 
 from __future__ import annotations
 
 import json
 import math
-import os
-import tempfile
-import time
-from collections.abc import Iterable, Mapping
+from collections.abc import Iterable
 from pathlib import Path
 
-from . import constants
+from . import private_files
 from .capture import is_eligible
 from .models import Entry, HistoryData
 
@@ -24,12 +21,9 @@ HISTORY_FILENAME = "history.json"
 DATA_DIRECTORY = "clip5"
 
 
-def default_history_path(environ: Mapping[str, str] | None = None) -> Path:
+def default_history_path() -> Path:
     """Return ``$XDG_DATA_HOME/clip5/history.json`` or the libdir fallback."""
-    env = os.environ if environ is None else environ
-    data_home = env.get("XDG_DATA_HOME", "").strip()
-    root = Path(data_home) if data_home else Path.home() / ".local" / "share"
-    return root / DATA_DIRECTORY / HISTORY_FILENAME
+    return private_files.xdg_data_home() / DATA_DIRECTORY / HISTORY_FILENAME
 
 
 class HistoryStore:
@@ -43,40 +37,27 @@ class HistoryStore:
         return self._path
 
     def load(self) -> HistoryData:
-        """Return sanitized history, quarantining a corrupt document.
-
-        A missing file is an empty history. An unreadable file is treated as
-        empty so a permissions problem cannot crash startup; it is not renamed
-        because the content cannot be inspected.
-        """
-        try:
-            raw = self._path.read_text(encoding="utf-8")
-        except FileNotFoundError:
+        """Return sanitized history, setting a malformed document aside."""
+        document = private_files.read_json_object(self._path)
+        if document is None:
             return HistoryData()
-        except UnicodeDecodeError:
-            return self._quarantine()
-        except OSError:
-            return HistoryData()
-
-        try:
-            document = json.loads(raw)
-        except ValueError:
-            return self._quarantine()
-
-        if not isinstance(document, dict):
-            return self._quarantine()
         version = document.get("version")
-        if isinstance(version, bool) or version != HISTORY_VERSION:
-            return self._quarantine()
         recents_raw = document.get("recents")
         pins_raw = document.get("pins")
-        if not isinstance(recents_raw, list) or not isinstance(pins_raw, list):
-            return self._quarantine()
+        if (
+            isinstance(version, bool)
+            or version != HISTORY_VERSION
+            or not isinstance(recents_raw, list)
+            or not isinstance(pins_raw, list)
+        ):
+            private_files.set_aside(self._path)
+            return HistoryData()
 
-        pins = _sanitize(pins_raw, constants.PINS_CAPACITY, pinned=True)
-        pinned_text = {entry.text for entry in pins}
-        recents = _sanitize(recents_raw, constants.RECENTS_CAPACITY, excluded=pinned_text)
-        return HistoryData(recents=tuple(recents), pins=tuple(pins))
+        # Restore policy (Deduplication, caps, pin times) belongs to HistoryEngine.
+        return HistoryData(
+            recents=tuple(_parse_entries(recents_raw, pinned=False)),
+            pins=tuple(_parse_entries(pins_raw, pinned=True)),
+        )
 
     def save(self, recents: Iterable[Entry], pins: Iterable[Entry] = ()) -> None:
         """Atomically replace the history file with Recents and Pins."""
@@ -85,74 +66,32 @@ class HistoryStore:
             "pins": [_entry_document(entry) for entry in pins],
             "recents": [_entry_document(entry) for entry in recents],
         }
-        payload = json.dumps(document, ensure_ascii=False) + "\n"
-
-        directory = self._path.parent
-        directory.mkdir(mode=0o700, parents=True, exist_ok=True)
-        os.chmod(directory, 0o700)
-
-        descriptor, temp_name = tempfile.mkstemp(
-            dir=directory,
-            prefix=f".{self._path.name}.",
-            suffix=".tmp",
+        private_files.write_private_file(
+            self._path, json.dumps(document, ensure_ascii=False) + "\n"
         )
-        temp_path = Path(temp_name)
-        try:
-            with os.fdopen(descriptor, "w", encoding="utf-8", newline="\n") as handle:
-                handle.write(payload)
-                handle.flush()
-                os.fsync(handle.fileno())
-            os.chmod(temp_path, 0o600)
-            os.replace(temp_path, self._path)
-        finally:
-            temp_path.unlink(missing_ok=True)
-
-    def _quarantine(self) -> HistoryData:
-        stamp = time.strftime("%Y%m%dT%H%M%S", time.localtime())
-        target = self._path.with_name(f"{self._path.name}.corrupt-{stamp}")
-        suffix = 1
-        while target.exists():
-            target = self._path.with_name(f"{self._path.name}.corrupt-{stamp}-{suffix}")
-            suffix += 1
-        try:
-            os.replace(self._path, target)
-        except OSError:
-            return HistoryData()
-        return HistoryData()
 
 
-def _sanitize(
-    items: Iterable[object],
-    capacity: int,
-    excluded: set[str] | None = None,
-    pinned: bool = False,
-) -> list[Entry]:
+def _parse_entries(items: Iterable[object], *, pinned: bool) -> list[Entry]:
+    """Keep well-typed, eligible Entries in file order; a missing pin time stays None."""
     entries: list[Entry] = []
-    seen = set(excluded or ())
     for item in items:
-        if len(entries) >= capacity:
-            break
         if not isinstance(item, dict):
             continue
         text = item.get("text")
-        if not isinstance(text, str) or not is_eligible(text) or text in seen:
+        if not isinstance(text, str) or not is_eligible(text):
             continue
-        seen.add(text)
-        captured_at = _capture_time(item.get("captured_at"))
-        pinned_at = _capture_time(item.get("pinned_at")) if pinned else None
+        pinned_at = _time(item.get("pinned_at")) if pinned else None
         entries.append(
-            Entry(text=text, captured_at=captured_at, pinned_at=pinned_at)
+            Entry(text=text, captured_at=_time(item.get("captured_at")) or 0.0, pinned_at=pinned_at)
         )
     return entries
 
 
-def _capture_time(value: object) -> float:
+def _time(value: object) -> float | None:
     if isinstance(value, bool) or not isinstance(value, (int, float)):
-        return 0.0
+        return None
     number = float(value)
-    if not math.isfinite(number):
-        return 0.0
-    return number
+    return number if math.isfinite(number) else None
 
 
 def _entry_document(entry: Entry) -> dict[str, object]:
