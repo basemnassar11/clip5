@@ -23,6 +23,8 @@ from . import constants
 from .models import Entry, HUDState
 
 CARD_TEXT_MAX_CHARS = 36
+PAUSE_TOOLTIP = "Stop capturing new clipboard text"
+RESUME_TOOLTIP = "Resume capturing clipboard text"
 PIN_LIMIT_NOTICE = "Pin limit reached"
 NOTICE_MILLISECONDS = max(1, round(constants.CONFIRMATION_SECONDS * 1000))
 
@@ -31,6 +33,10 @@ Action = Callable[[str], bool]
 
 def entry_count_label(count: int) -> str:
     return "1 entry" if count == 1 else f"{count} entries"
+
+
+def _ignore_toggle_pause() -> None:
+    return None
 
 
 def _ignore_action(_text: str) -> bool:
@@ -192,6 +198,7 @@ class HudView(Gtk.Box):
         on_copy_back: Callable[[str], None],
         *,
         on_drag_start: Callable[[object], bool] | None = None,
+        on_toggle_pause: Callable[[], None] | None = None,
         on_pin: Action | None = None,
         on_unpin: Action | None = None,
         on_delete: Action | None = None,
@@ -200,6 +207,10 @@ class HudView(Gtk.Box):
         super().__init__(orientation=Gtk.Orientation.VERTICAL, spacing=10)
         self.set_border_width(14)
         self._on_copy_back = on_copy_back
+        self._on_toggle_pause = (
+            on_toggle_pause if on_toggle_pause is not None else _ignore_toggle_pause
+        )
+        self._paused = False
         self._on_pin = on_pin if on_pin is not None else _ignore_action
         self._on_unpin = on_unpin if on_unpin is not None else _ignore_action
         self._on_delete = on_delete if on_delete is not None else _ignore_action
@@ -229,6 +240,27 @@ class HudView(Gtk.Box):
         self.pack_start(self._build_footer(), False, False, 0)
         self._empty.show()
 
+    def _build_pause_indicator(self) -> Gtk.Label:
+        indicator = Gtk.Label(label="PAUSED")
+        indicator.set_no_show_all(True)
+        indicator.set_valign(Gtk.Align.CENTER)
+        indicator.get_style_context().add_class("clip5-paused-indicator")
+        indicator.get_accessible().set_name("Recording paused")
+        return indicator
+
+    def _build_pause_button(self) -> Gtk.Button:
+        button = Gtk.Button(label="Pause")
+        button.set_relief(Gtk.ReliefStyle.NONE)
+        button.set_valign(Gtk.Align.CENTER)
+        button.set_tooltip_text(PAUSE_TOOLTIP)
+        button.get_style_context().add_class("clip5-pause-button")
+        button.get_accessible().set_name("Pause clipboard recording")
+        button.connect("clicked", self._on_pause_clicked)
+        return button
+
+    def _on_pause_clicked(self, _button: Gtk.Button) -> None:
+        self._on_toggle_pause()
+
     def _build_header(
         self,
         count: Gtk.Label,
@@ -243,6 +275,8 @@ class HudView(Gtk.Box):
         title.get_style_context().add_class("clip5-title")
         row.pack_start(title, False, False, 0)
         row.pack_start(count, False, False, 0)
+        row.pack_start(self._pause_indicator, False, False, 0)
+        row.pack_end(self._pause_button, False, False, 0)
         header.add(row)
         if on_drag_start is not None:
             header.connect("button-press-event", self._on_header_button_press, on_drag_start)
@@ -300,6 +334,7 @@ class HudView(Gtk.Box):
 
     def render(self, state: HUDState) -> None:
         self._count.set_text(entry_count_label(state.count))
+        self._render_pause(state.paused)
         self._sync_cards(self._pins_box, state.pins, pinned=True, copied_text=state.copied_text)
         self._sync_cards(
             self._recents_box,
@@ -315,6 +350,25 @@ class HudView(Gtk.Box):
         )
         self._empty.set_visible(state.count == 0)
         self._clear_button.set_sensitive(state.count > 0)
+
+
+    def _render_pause(self, paused: bool) -> None:
+        if paused == self._paused:
+            return
+        self._paused = paused
+        self._pause_button.set_label("Resume" if paused else "Pause")
+        self._pause_button.set_tooltip_text(RESUME_TOOLTIP if paused else PAUSE_TOOLTIP)
+        self._pause_button.get_accessible().set_name(
+            "Resume clipboard recording" if paused else "Pause clipboard recording"
+        )
+        self._pause_indicator.set_visible(paused)
+        context = self.get_style_context()
+        if paused:
+            context.add_class("clip5-paused")
+        else:
+            context.remove_class("clip5-paused")
+
+
 
     @staticmethod
     def _set_section_visible(label: Gtk.Label, box: Gtk.Box, *, visible: bool) -> None:

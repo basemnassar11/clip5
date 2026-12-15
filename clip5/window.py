@@ -50,6 +50,7 @@ class HudWindow(Gtk.Window):
         self,
         application: Gtk.Application | None = None,
         on_copy_back: Callable[[str], None] | None = None,
+        on_toggle_pause: Callable[[], None] | None = None,
         *,
         on_pin: Callable[[str], bool] | None = None,
         on_unpin: Callable[[str], bool] | None = None,
@@ -78,6 +79,7 @@ class HudWindow(Gtk.Window):
         self._view = HudView(
             self._on_copy_back,
             on_drag_start=self._begin_move_drag,
+            on_toggle_pause=on_toggle_pause,
             on_pin=on_pin,
             on_unpin=on_unpin,
             on_delete=on_delete,

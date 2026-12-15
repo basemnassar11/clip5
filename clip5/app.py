@@ -19,6 +19,7 @@ from .config import Config, ConfigStore
 from .controller import ClipController
 from .engine import HistoryEngine
 from .gtk_clipboard import GtkClipboardMonitor, GtkClipboardWriter
+from .sensitive import SensitiveFilter
 from .storage import HistoryStore
 from .window import HudWindow
 
@@ -43,6 +44,7 @@ class Clip5Application(Gtk.Application):
         self._controller: ClipController | None = None
         self._config_store = ConfigStore()
         self._config = Config()
+        self._sensitive_filter = SensitiveFilter()
         self._signal_sources: dict[int, int] = {}
 
     def do_startup(self) -> None:  # noqa: N802 - GTK vfunc name
@@ -50,6 +52,11 @@ class Clip5Application(Gtk.Application):
         GLib.set_prgname("clip5")
         GLib.set_application_name(constants.APP_NAME)
         self._config = self._config_store.load()
+        self._sensitive_filter = SensitiveFilter(
+            enabled=self._config.sensitive_filter_enabled,
+            patterns=self._config.filter_patterns,
+        )
+        self._warn_about_invalid_filter_patterns()
         self._controller = self._build_controller()
         self._install_signal_handlers()
 
@@ -60,8 +67,19 @@ class Clip5Application(Gtk.Application):
             engine=HistoryEngine(clock=time.monotonic),
             gate=CaptureGate(),
             loop_guard=LoopGuard(clock=time.monotonic),
+            filter=self._sensitive_filter,
             schedule=_schedule,
             store=HistoryStore(),
+        )
+
+    def _warn_about_invalid_filter_patterns(self) -> None:
+        count = self._sensitive_filter.invalid_pattern_count
+        if count == 0:
+            return
+        noun = "pattern" if count == 1 else "patterns"
+        print(
+            f"clip5: skipped {count} invalid sensitive filter {noun} from the configuration",
+            file=sys.stderr,
         )
 
     def _install_signal_handlers(self) -> None:
@@ -94,6 +112,7 @@ class Clip5Application(Gtk.Application):
             self._window = HudWindow(
                 application=self,
                 on_copy_back=self._controller.copy_back,
+                on_toggle_pause=self._controller.toggle_pause,
                 on_pin=self._controller.pin,
                 on_unpin=self._controller.unpin,
                 on_delete=self._controller.delete,
