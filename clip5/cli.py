@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import argparse
 import sys
+import time
 from collections.abc import Sequence
 from enum import StrEnum
 from typing import TYPE_CHECKING, NoReturn
@@ -98,6 +99,24 @@ def build_parser() -> CommandLineParser:
         )
     parser.set_defaults(command=Command.SHOW)
 
+    archive = parser.add_argument_group(
+        "archive", "the opt-in Archive of past Captures (see archive_enabled in config.json)"
+    ).add_mutually_exclusive_group()
+    archive.add_argument(
+        "--archive-search",
+        metavar="QUERY",
+        help="list archived text containing QUERY, ignoring case, newest first ('' lists all)",
+    )
+    archive.add_argument(
+        "--archive-copy",
+        metavar="ID",
+        type=int,
+        help="copy the archived record ID (from --archive-search) to the clipboard",
+    )
+    archive.add_argument(
+        "--archive-clear", action="store_true", help="delete every archived record"
+    )
+
     integrations = parser.add_argument_group("desktop integration")
     integrations.add_argument(
         "--install-shortcut",
@@ -122,13 +141,18 @@ def build_parser() -> CommandLineParser:
     return parser
 
 
-def parse_command(argv: Sequence[str] | None = None) -> Command:
-    """Return the single command encoded in ``argv``.
+def parse_arguments(argv: Sequence[str] | None = None) -> argparse.Namespace:
+    """Parse ``argv``; raise ``CommandLineError`` when invalid, or with status 0
+    after ``--help`` and ``--version`` print their output."""
+    return build_parser().parse_args(argv)
 
-    Raises ``CommandLineError`` when the arguments are invalid; ``--help`` and
-    ``--version`` raise it with status 0 after printing their output.
-    """
-    namespace = build_parser().parse_args(argv)
+
+def parse_command(argv: Sequence[str] | None = None) -> Command:
+    """Return the single command encoded in ``argv``."""
+    return command_of(parse_arguments(argv))
+
+
+def command_of(namespace: argparse.Namespace) -> Command:
     command = namespace.command
     if not isinstance(command, Command):
         raise CommandLineError(2, "clip5: no command was given\n")
@@ -142,9 +166,12 @@ def main(argv: Sequence[str] | None = None) -> int:
         return _run_installer(installer_action)
 
     try:
-        command = parse_command(raw_arguments)
+        namespace = parse_arguments(raw_arguments)
+        command = command_of(namespace)
     except CommandLineError as error:
         return error.status
+    if namespace.archive_search is not None or namespace.archive_clear:
+        return _run_archive(namespace.archive_search)
 
     try:
         backend.validate_backend()
@@ -155,6 +182,8 @@ def main(argv: Sequence[str] | None = None) -> int:
 
     from .app import Clip5Application
 
+    if namespace.archive_copy is not None:
+        return Clip5Application().run(["clip5", "--archive-copy", str(namespace.archive_copy)])
     return Clip5Application().run(["clip5", COMMAND_OPTIONS[command]])
 
 
@@ -196,6 +225,36 @@ def _run_installer(action: str) -> int:
         print(f"clip5: {error}", file=sys.stderr)
         return 1
     return 0
+
+
+PREVIEW_CHARS = 80
+
+
+def _run_archive(query: str | None) -> int:
+    """Search (``query``) or clear the Archive in this process: no display, no app."""
+    import sqlite3
+
+    from .archive import Archive, default_archive_path
+
+    archive = Archive(default_archive_path())
+    try:
+        if query is None:
+            archive.clear()
+            return 0
+        for record in archive.search(query):
+            when = time.strftime("%Y-%m-%d %H:%M", time.localtime(record.last_seen))
+            print(f"{record.id:>5}  {when}  ×{record.count:<3}  {_preview(record.text)}")
+    except sqlite3.Error as error:
+        print(f"clip5: could not read the Archive: {error}", file=sys.stderr)
+        return 1
+    finally:
+        archive.close()
+    return 0
+
+
+def _preview(text: str) -> str:
+    line = " ".join(text.strip().replace("\r\n", "\n").replace("\n", "↵").split())
+    return line if len(line) <= PREVIEW_CHARS else line[: PREVIEW_CHARS - 1] + "…"
 
 
 def _log_refusal(error: backend.BackendError) -> None:

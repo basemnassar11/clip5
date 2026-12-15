@@ -116,3 +116,26 @@ def test_the_log_never_contains_content(make_controller: Make, archive_path: Pat
 
     assert events
     assert not any("hello" in e or "PRIVATE" in e for e in events)
+
+
+def test_copying_an_archived_record_goes_through_copy_back(make_controller: Make, archive_path: Path) -> None:
+    harness = make_controller(config=ON)
+    capture(harness, "old value")
+    harness.controller.clear_all()
+    [record] = Archive(archive_path).search("")
+
+    assert harness.controller.copy_archived(record.id)
+
+    assert harness.clipboard.writes == ["old value"]
+    assert harness.controller.snapshot().copied_text == "old value"
+    harness.monitor.emit("old value")  # the echo
+    assert harness.controller.snapshot().recents == ()
+    assert records(archive_path)[0][3] == 1
+
+
+def test_an_unknown_archive_id_copies_nothing(make_controller: Make) -> None:
+    harness = make_controller(config=ON)
+    capture(harness, "a")
+
+    assert not harness.controller.copy_archived(999)
+    assert harness.clipboard.writes == []

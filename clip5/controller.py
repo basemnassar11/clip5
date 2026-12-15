@@ -60,6 +60,7 @@ class ClipController:
         )
         self._capture = Capture(self._engine, self._filter, LoopGuard(clock=monotonic_clock))
         self._wall_clock = wall_clock
+        self._archive_path = archive_path
         self._archive = (
             Archive(archive_path, config.archive_max_records) if config.archive_enabled else None
         )
@@ -215,6 +216,21 @@ class ClipController:
             lambda: self._expire_confirmation(serial),
         )
         self._notify()
+
+    def copy_archived(self, record_id: int) -> bool:
+        """Copy-back an archived record's text, enabled or not; False when it is unknown."""
+        reader = Archive(self._archive_path)
+        try:
+            record = reader.get(record_id)
+        except sqlite3.Error as error:
+            self._record(f"archive-failed:{type(error).__name__}")
+            return False
+        finally:
+            reader.close()
+        if record is None:
+            return False
+        self.copy_back(record.text)
+        return True
 
     def clear_confirmation(self) -> None:
         self._clear_notice()

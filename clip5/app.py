@@ -22,7 +22,7 @@ from gi.repository import Gio, GLib, Gtk
 
 from . import __version__, constants
 from .archive import default_archive_path
-from .cli import Command, CommandLineError, apply_command, parse_command
+from .cli import Command, CommandLineError, apply_command, command_of, parse_arguments
 from .config import Config, ConfigStore
 from .controller import ClipController
 from .gtk_clipboard import GtkClipboardMonitor, GtkClipboardWriter
@@ -130,13 +130,17 @@ class Clip5Application(Gtk.Application):
 
     def do_command_line(self, command_line: Gio.ApplicationCommandLine) -> int:  # noqa: N802
         try:
-            command = parse_command(_command_arguments(command_line.get_arguments()))
+            namespace = parse_arguments(_command_arguments(command_line.get_arguments()))
+            command = command_of(namespace)
         except CommandLineError as error:
             self._log.error("command-invalid", f"status={error.status}")
             return error.status or 2
         except Exception as error:  # noqa: BLE001 - never traceback out of a vfunc
             self._log.error("command-failed", type(error).__name__)
             return 1
+
+        if namespace.archive_copy is not None:
+            return self._copy_archived(command_line, namespace.archive_copy)
 
         self._log.info("command", command.value)
         if command is Command.QUIT:
@@ -149,6 +153,16 @@ class Clip5Application(Gtk.Application):
             self._log.error("command-failed", type(error).__name__)
             return 1
         return 0
+
+    def _copy_archived(self, command_line: Gio.ApplicationCommandLine, record_id: int) -> int:
+        self._log.info("command", "archive-copy")
+        if self._controller is None:
+            return 1
+        self._ensure_running()
+        if self._controller.copy_archived(record_id):
+            return 0
+        command_line.printerr_literal(f"clip5: no archived record has id {record_id}\n")
+        return 1
 
     def _dispatch(self, command: Command) -> None:
         controller = self._controller
