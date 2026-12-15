@@ -159,3 +159,11 @@ def test_click_versus_drag_threshold(dx: float, dy: float, drags: bool) -> None:
 def test_collapsed_snapshot_shows_the_pill_and_hides_the_body() -> None:
     assert present(HUDState(collapsed=True)).collapsed is True
     assert present(HUDState()).collapsed is False
+
+
+def test_default_state_matches_the_controller_starting_state(
+    make_controller: Callable[..., ControllerHarness],
+) -> None:
+    harness = make_controller()
+    assert HUDState().visible is False
+    assert harness.controller.snapshot().visible is HUDState().visible
