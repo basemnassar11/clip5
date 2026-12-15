@@ -35,6 +35,7 @@ class ClipController:
         filter: SensitiveFilter | None = None,
         schedule: Scheduler | None = None,
         store: HistoryStore | None = None,
+        event_log: Callable[[str], None] | None = None,
     ) -> None:
         self._monitor = monitor
         self._clipboard = clipboard
@@ -44,9 +45,10 @@ class ClipController:
         self._filter = filter if filter is not None else SensitiveFilter()
         self._schedule = schedule
         self._store = store
+        self._event_log = event_log
         self._listeners: list[Callable[[HUDState], None]] = []
         self._copied_text: str | None = None
-        self._visible = True
+        self._visible = False
         self._paused = False
         self._started = False
         self._confirmation_serial = 0
@@ -92,15 +94,36 @@ class ClipController:
         else:
             self.pause()
 
+    def show(self) -> None:
+        """Make the HUD visible without touching Capture."""
+        if self._visible:
+            return
+        self._visible = True
+        self._notify()
+
+    def hide(self) -> None:
+        """Hide the HUD; the clipboard monitor keeps running."""
+        if not self._visible:
+            return
+        self._visible = False
+        self._notify()
+
+    def toggle_visible(self) -> None:
+        """Flip HUD visibility, so a cold toggle shows the HUD."""
+        if self._visible:
+            self.hide()
+        else:
+            self.show()
+
     def on_clipboard_text(self, payload: object) -> None:
         if self._paused:
-            return
+            return self._record("capture-skipped:pause")
         if not isinstance(payload, str) or not self._gate.accepts(payload):
-            return
+            return self._record("capture-skipped:gate")
         if self._filter.is_sensitive(payload):
-            return
+            return self._record("capture-skipped:sensitive-filter")
         if self._loop_guard.suppresses(payload):
-            return
+            return self._record("capture-skipped:loop-guard")
         self._engine.capture(payload)
         self._history_changed()
 
@@ -211,6 +234,11 @@ class ClipController:
             return
         self._copied_text = None
         self._notify()
+
+    def _record(self, event: str) -> None:
+        """Report a content-free decision; never the text behind it."""
+        if self._event_log is not None:
+            self._event_log(event)
 
     def _notify(self) -> None:
         state = self.snapshot()

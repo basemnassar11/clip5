@@ -113,9 +113,18 @@ class HudWindow(Gtk.Window):
         self.get_style_context().add_class("clip5-hud")
 
     def render(self, state: HUDState) -> None:
-        """Render a snapshot and keep the resized HUD on screen."""
+        """Render a snapshot and follow the controller's visibility."""
         self._view.render(state)
+        self._sync_visibility(state.visible)
         self._schedule_clamp()
+
+    def _sync_visibility(self, visible: bool) -> None:
+        if visible == self.get_visible():
+            return
+        if visible:
+            self.show_hud()
+        else:
+            self.hide()
 
     def show_hud(self) -> None:
         """Show the HUD and place it at the saved or default position."""

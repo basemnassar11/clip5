@@ -1,4 +1,11 @@
-"""Gtk.Application wiring for the Clip5 HUD."""
+"""Gtk.Application wiring: single instance, commands, and the Clip5 lifetime.
+
+One process owns the session bus. A second ``clip5`` invocation registers
+remotely, forwards its command line to the primary instance, and exits, so the
+HUD is never duplicated. Commands only change controller state; the HUD window
+follows it and is never recreated. Signals and Quit stop the monitor, flush
+history, destroy the HUD, and leave no process behind.
+"""
 
 from __future__ import annotations
 
@@ -13,12 +20,14 @@ gi.require_version("Gtk", "3.0")
 
 from gi.repository import Gio, GLib, Gtk
 
-from . import constants
+from . import __version__, constants
 from .capture import CaptureGate, LoopGuard
+from .cli import Command, CommandLineError, parse_command
 from .config import Config, ConfigStore
 from .controller import ClipController
 from .engine import HistoryEngine
 from .gtk_clipboard import GtkClipboardMonitor, GtkClipboardWriter
+from .logging import ApplicationLog, create_log
 from .sensitive import SensitiveFilter
 from .storage import HistoryStore
 from .window import HudWindow
@@ -32,13 +41,20 @@ def _schedule(delay_seconds: float, callback: Callable[[], None]) -> int:
     return GLib.timeout_add(max(1, round(delay_seconds * 1000)), run)
 
 
+def _signal_name(signum: int) -> str:
+    try:
+        return signal.Signals(signum).name
+    except ValueError:
+        return f"signal-{signum}"
+
+
 class Clip5Application(Gtk.Application):
-    """Owns the HUD window, the clipboard monitor, and the GTK main loop."""
+    """Owns the session-bus instance, the HUD window, and the clipboard monitor."""
 
     def __init__(self) -> None:
         super().__init__(
             application_id=constants.APP_ID,
-            flags=Gio.ApplicationFlags.FLAGS_NONE,
+            flags=Gio.ApplicationFlags.HANDLES_COMMAND_LINE,
         )
         self._window: HudWindow | None = None
         self._controller: ClipController | None = None
@@ -46,6 +62,8 @@ class Clip5Application(Gtk.Application):
         self._config = Config()
         self._sensitive_filter = SensitiveFilter()
         self._signal_sources: dict[int, int] = {}
+        self._log: ApplicationLog = create_log()
+        self._holding = False
 
     def do_startup(self) -> None:  # noqa: N802 - GTK vfunc name
         Gtk.Application.do_startup(self)
@@ -59,6 +77,9 @@ class Clip5Application(Gtk.Application):
         self._warn_about_invalid_filter_patterns()
         self._controller = self._build_controller()
         self._install_signal_handlers()
+        self.hold()
+        self._holding = True
+        self._log.info("startup", f"version={__version__}")
 
     def _build_controller(self) -> ClipController:
         return ClipController(
@@ -70,13 +91,18 @@ class Clip5Application(Gtk.Application):
             filter=self._sensitive_filter,
             schedule=_schedule,
             store=HistoryStore(),
+            event_log=self._log_decision,
         )
+
+    def _log_decision(self, event: str) -> None:
+        self._log.info("decision", event)
 
     def _warn_about_invalid_filter_patterns(self) -> None:
         count = self._sensitive_filter.invalid_pattern_count
         if count == 0:
             return
         noun = "pattern" if count == 1 else "patterns"
+        self._log.warning("filter-patterns-skipped", str(count))
         print(
             f"clip5: skipped {count} invalid sensitive filter {noun} from the configuration",
             file=sys.stderr,
@@ -102,12 +128,60 @@ class Clip5Application(Gtk.Application):
     def _on_termination_signal(self, signum: int) -> bool:
         self._signal_sources.pop(signum, None)
         self._remove_signal_handlers()
+        self._log.info("signal", _signal_name(signum))
         self.quit()
         return GLib.SOURCE_REMOVE
+
+    def do_command_line(self, command_line: Gio.ApplicationCommandLine) -> int:  # noqa: N802
+        try:
+            command = parse_command(_command_arguments(command_line.get_arguments()))
+        except CommandLineError as error:
+            self._log.error("command-invalid", f"status={error.status}")
+            return error.status or 2
+        except Exception as error:  # noqa: BLE001 - never traceback out of a vfunc
+            self._log.error("command-failed", type(error).__name__)
+            return 1
+
+        self._log.info("command", command.value)
+        if command is Command.QUIT:
+            self._request_quit()
+            return 0
+
+        try:
+            self._dispatch(command)
+        except Exception as error:  # noqa: BLE001 - the HUD must survive a bad command
+            self._log.error("command-failed", type(error).__name__)
+            return 1
+        return 0
+
+    def _dispatch(self, command: Command) -> None:
+        controller = self._controller
+        if controller is None:
+            return
+        self._ensure_running()
+        if command is Command.SHOW:
+            controller.show()
+        elif command is Command.HIDE:
+            controller.hide()
+        elif command is Command.TOGGLE:
+            controller.toggle_visible()
+        elif command is Command.PAUSE:
+            controller.pause()
+        elif command is Command.RESUME:
+            controller.resume()
+        elif command is Command.CLEAR:
+            controller.clear_all()
 
     def do_activate(self) -> None:  # noqa: N802 - GTK vfunc name
         if self._controller is None:
             return
+        self._ensure_running()
+        self._controller.show()
+
+    def _ensure_running(self) -> HudWindow:
+        """Create the HUD once and start Capture without mapping the window."""
+        if self._controller is None:
+            raise RuntimeError("the controller was not started")
         if self._window is None:
             self._window = HudWindow(
                 application=self,
@@ -122,15 +196,28 @@ class Clip5Application(Gtk.Application):
             )
             self._controller.subscribe(self._window.render)
             self._window.render(self._controller.snapshot())
-        self._window.show_hud()
         self._controller.start()
+        return self._window
+
+    def _request_quit(self) -> None:
+        GLib.idle_add(self._quit_from_command)
+
+    def _quit_from_command(self) -> bool:
+        self.quit()
+        return GLib.SOURCE_REMOVE
 
     def do_shutdown(self) -> None:  # noqa: N802 - GTK vfunc name
         if self._window is not None:
             self._window.flush_position()
+            self._window.destroy()
+            self._window = None
         self._remove_signal_handlers()
         if self._controller is not None:
             self._controller.stop()
+        self._log.info("shutdown")
+        if self._holding:
+            self._holding = False
+            self.release()
         Gtk.Application.do_shutdown(self)
 
     def _remember_position(self, x: int, y: int) -> None:
@@ -140,4 +227,12 @@ class Clip5Application(Gtk.Application):
         try:
             self._config_store.save(self._config)
         except OSError as error:
+            self._log.error("config-save-failed", type(error).__name__)
             print(f"clip5: could not save the window position: {error}", file=sys.stderr)
+
+
+def _command_arguments(arguments: list[str]) -> list[str]:
+    """Drop the program name that ``GApplicationCommandLine`` may include."""
+    if arguments and not arguments[0].startswith("-"):
+        return arguments[1:]
+    return list(arguments)
