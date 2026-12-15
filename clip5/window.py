@@ -56,6 +56,7 @@ class HudWindow(Gtk.Window):
         on_unpin: Callable[[str], bool] | None = None,
         on_delete: Callable[[str], bool] | None = None,
         on_clear_all: Callable[[], None] | None = None,
+        on_hide: Callable[[], None] | None = None,
         initial_position: tuple[int, int] | None = None,
         on_position_changed: Callable[[int, int], None] | None = None,
     ) -> None:
@@ -69,6 +70,7 @@ class HudWindow(Gtk.Window):
         self._current_position = initial_position
         self._last_saved_position = initial_position
         self._on_position_changed = on_position_changed
+        self._on_hide = on_hide
         self._clamp_source: int | None = None
         self._position_save_source: int | None = None
         self._display: Gdk.Display | None = None
@@ -101,6 +103,7 @@ class HudWindow(Gtk.Window):
         self.connect("map-event", self._on_map_event)
         self.connect("size-allocate", self._on_size_allocate)
         self.connect("configure-event", self._on_configure_event)
+        self.connect("delete-event", self._on_delete_event)
         self.connect("destroy", self._on_destroy)
 
     @staticmethod
@@ -227,6 +230,12 @@ class HudWindow(Gtk.Window):
         self._current_position = (event.x, event.y)
         self._schedule_position_save()
         return False
+
+    def _on_delete_event(self, _widget: Gtk.Widget, _event: Gdk.Event) -> bool:
+        """Turn a window-manager close (Alt+F4) into a hide request, never a destroy."""
+        if self._on_hide is not None:
+            self._on_hide()
+        return True
 
     def _on_destroy(self, _widget: Gtk.Widget) -> None:
         for source in (self._clamp_source, self._position_save_source):

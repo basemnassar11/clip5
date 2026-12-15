@@ -45,6 +45,7 @@ These require a logged-in GNOME session and a human at the display. The code and
 - [ ] Delete and Clear All: both sections, no accidental Copy-back.
 - [ ] Pause: pause stops new captures, existing Entries remain, resume captures only the next change.
 - [ ] Sensitive Filter: a PEM/OpenSSH private-key block is skipped; a user regex is applied; invalid regex warning is content-free.
+- [ ] Window-manager close: Alt+F4 on the focused HUD hides it (no destroy); the tray then offers "Show HUD", and the tray, shortcut and CLI show it again.
 - [ ] Collapse/Pill: click expands, drag moves, count and pause dot are accurate.
 - [ ] Position: drag the header, restart, confirm the position; move a monitor/change resolution and confirm clamping.
 - [ ] Theme: switch GNOME dark/light; HUD updates without restart.
