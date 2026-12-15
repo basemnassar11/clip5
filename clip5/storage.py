@@ -12,7 +12,7 @@ import math
 from collections.abc import Iterable, Mapping
 from pathlib import Path
 
-from . import constants, private_files
+from . import private_files
 from .capture import is_eligible
 from .models import Entry, HistoryData
 
@@ -53,10 +53,11 @@ class HistoryStore:
             private_files.set_aside(self._path)
             return HistoryData()
 
-        pins = _sanitize(pins_raw, constants.PINS_CAPACITY, pinned=True)
-        pinned_text = {entry.text for entry in pins}
-        recents = _sanitize(recents_raw, constants.RECENTS_CAPACITY, excluded=pinned_text)
-        return HistoryData(recents=tuple(recents), pins=tuple(pins))
+        # Restore policy (Deduplication, caps, pin times) belongs to HistoryEngine.
+        return HistoryData(
+            recents=tuple(_parse_entries(recents_raw, pinned=False)),
+            pins=tuple(_parse_entries(pins_raw, pinned=True)),
+        )
 
     def save(self, recents: Iterable[Entry], pins: Iterable[Entry] = ()) -> None:
         """Atomically replace the history file with Recents and Pins."""
@@ -70,38 +71,27 @@ class HistoryStore:
         )
 
 
-def _sanitize(
-    items: Iterable[object],
-    capacity: int,
-    excluded: set[str] | None = None,
-    pinned: bool = False,
-) -> list[Entry]:
+def _parse_entries(items: Iterable[object], *, pinned: bool) -> list[Entry]:
+    """Keep well-typed, eligible Entries in file order; a missing pin time stays None."""
     entries: list[Entry] = []
-    seen = set(excluded or ())
     for item in items:
-        if len(entries) >= capacity:
-            break
         if not isinstance(item, dict):
             continue
         text = item.get("text")
-        if not isinstance(text, str) or not is_eligible(text) or text in seen:
+        if not isinstance(text, str) or not is_eligible(text):
             continue
-        seen.add(text)
-        captured_at = _capture_time(item.get("captured_at"))
-        pinned_at = _capture_time(item.get("pinned_at")) if pinned else None
+        pinned_at = _time(item.get("pinned_at")) if pinned else None
         entries.append(
-            Entry(text=text, captured_at=captured_at, pinned_at=pinned_at)
+            Entry(text=text, captured_at=_time(item.get("captured_at")) or 0.0, pinned_at=pinned_at)
         )
     return entries
 
 
-def _capture_time(value: object) -> float:
+def _time(value: object) -> float | None:
     if isinstance(value, bool) or not isinstance(value, (int, float)):
-        return 0.0
+        return None
     number = float(value)
-    if not math.isfinite(number):
-        return 0.0
-    return number
+    return number if math.isfinite(number) else None
 
 
 def _entry_document(entry: Entry) -> dict[str, object]:
