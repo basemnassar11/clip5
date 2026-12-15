@@ -1,0 +1,38 @@
+#!/usr/bin/env bash
+# Reject staged files over MAX_TOKENS (tokens = bytes/4). Run by .githooks/pre-commit.
+set -euo pipefail
+
+MAX_TOKENS=5000
+# Not agent-authored: lockfiles, codegen, vendored skills.
+SKIP_RE='(^|/)([^/]*[.-]lock\.json|[^/]*\.lock|go\.sum)$|(^|/)\.agents/|(^|/)\.claude/skills/|\.min\.(js|css)$|_pb2(_grpc)?\.pyi?$|\.generated\.|(^|/)(generated|__generated__|gen)/'
+
+over=()
+while IFS=$'\t' read -r added _ file; do
+  [[ "$added" == "-" ]] && continue            # binary
+  [[ "$file" =~ $SKIP_RE ]] && continue
+  tokens=$(( $(git cat-file -s ":$file") / 4 ))
+  (( tokens > MAX_TOKENS )) && over+=("$file ($tokens tokens)")
+done < <(git diff --cached --numstat --diff-filter=ACMR --no-renames)
+
+(( ${#over[@]} == 0 )) && exit 0
+
+{
+  echo "pre-commit: files over $MAX_TOKENS tokens (bytes/4, ~$((MAX_TOKENS * 4)) bytes):"
+  printf '  - %s\n' "${over[@]}"
+  cat <<'MSG'
+
+Split each file before committing:
+  1. Find the seams: group the file's classes/functions by responsibility
+     (e.g. rendering vs. state vs. I/O). Each group becomes its own module.
+  2. Move each group into a new sibling file named for that responsibility
+     (hud.py -> hud_render.py, hud_layout.py). Keep each under the limit.
+  3. Keep the original module as the public entry point: import or re-export
+     the moved names so existing callers and tests keep working.
+  4. Split large tests the same way, one test file per behaviour group.
+  5. Run `make test`, then `git add` the new files and commit again.
+
+Do not bypass with --no-verify. If the file is a lockfile or generated
+code, add its pattern to SKIP_RE in .githooks/pre-commit instead.
+MSG
+} >&2
+exit 1

@@ -11,7 +11,6 @@ from typing import Any
 import pytest
 
 from clip5 import constants
-from clip5.models import HUDState
 from clip5.storage import HistoryStore
 from conftest import ControllerHarness
 

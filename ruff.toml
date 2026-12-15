@@ -1,0 +1,6 @@
+target-version = "py311"
+extend-exclude = [".claude"]
+
+[lint]
+# E402: gi.require_version() must run before `from gi.repository import ...`.
+ignore = ["E402"]

@@ -1,6 +1,6 @@
 PREFIX ?= $(HOME)/.local
 
-.PHONY: hooks install install-autostart install-shortcut install-all uninstall purge test check canary
+.PHONY: hooks lint install install-autostart install-shortcut install-all uninstall purge test check canary
 
 install:
 	PREFIX="$(PREFIX)" ./install.sh
@@ -31,3 +31,6 @@ canary:
 
 hooks:
 	git config core.hooksPath .githooks
+
+lint:
+	ruff check .

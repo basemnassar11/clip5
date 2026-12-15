@@ -1,0 +1,26 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Install GTK bindings and tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y python3-gi python3-pytest gir1.2-gtk-3.0 gir1.2-ayatanaappindicator3-0.1 pipx
+          pipx install ruff
+      - name: Lint
+        run: ruff check .
+      - name: Test
+        run: /usr/bin/python3 -m pytest -q
+      - name: Version bumped against main
+        if: github.event_name == 'pull_request'
+        run: scripts/check-version.sh "origin/${{ github.base_ref }}"
