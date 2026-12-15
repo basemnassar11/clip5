@@ -1,21 +1,18 @@
 """Versioned JSON history storage.
 
-The store owns the history file: load-time sanitization, atomic writes with
-private modes, and quarantine of corrupt or malformed documents. It has no GTK
-imports and never logs clipboard content.
+The store owns the history schema: the version check, the shape of Pins and
+Recents, and Entry mapping. File safety lives in ``private_files``. It has no
+GTK imports and never logs clipboard content.
 """
 
 from __future__ import annotations
 
 import json
 import math
-import os
-import tempfile
-import time
 from collections.abc import Iterable, Mapping
 from pathlib import Path
 
-from . import constants
+from . import constants, private_files
 from .capture import is_eligible
 from .models import Entry, HistoryData
 
@@ -26,10 +23,7 @@ DATA_DIRECTORY = "clip5"
 
 def default_history_path(environ: Mapping[str, str] | None = None) -> Path:
     """Return ``$XDG_DATA_HOME/clip5/history.json`` or the libdir fallback."""
-    env = os.environ if environ is None else environ
-    data_home = env.get("XDG_DATA_HOME", "").strip()
-    root = Path(data_home) if data_home else Path.home() / ".local" / "share"
-    return root / DATA_DIRECTORY / HISTORY_FILENAME
+    return private_files.xdg_data_home(environ) / DATA_DIRECTORY / HISTORY_FILENAME
 
 
 class HistoryStore:
@@ -43,35 +37,21 @@ class HistoryStore:
         return self._path
 
     def load(self) -> HistoryData:
-        """Return sanitized history, quarantining a corrupt document.
-
-        A missing file is an empty history. An unreadable file is treated as
-        empty so a permissions problem cannot crash startup; it is not renamed
-        because the content cannot be inspected.
-        """
-        try:
-            raw = self._path.read_text(encoding="utf-8")
-        except FileNotFoundError:
+        """Return sanitized history, setting a malformed document aside."""
+        document = private_files.read_json_object(self._path)
+        if document is None:
             return HistoryData()
-        except UnicodeDecodeError:
-            return self._quarantine()
-        except OSError:
-            return HistoryData()
-
-        try:
-            document = json.loads(raw)
-        except ValueError:
-            return self._quarantine()
-
-        if not isinstance(document, dict):
-            return self._quarantine()
         version = document.get("version")
-        if isinstance(version, bool) or version != HISTORY_VERSION:
-            return self._quarantine()
         recents_raw = document.get("recents")
         pins_raw = document.get("pins")
-        if not isinstance(recents_raw, list) or not isinstance(pins_raw, list):
-            return self._quarantine()
+        if (
+            isinstance(version, bool)
+            or version != HISTORY_VERSION
+            or not isinstance(recents_raw, list)
+            or not isinstance(pins_raw, list)
+        ):
+            private_files.set_aside(self._path)
+            return HistoryData()
 
         pins = _sanitize(pins_raw, constants.PINS_CAPACITY, pinned=True)
         pinned_text = {entry.text for entry in pins}
@@ -85,40 +65,9 @@ class HistoryStore:
             "pins": [_entry_document(entry) for entry in pins],
             "recents": [_entry_document(entry) for entry in recents],
         }
-        payload = json.dumps(document, ensure_ascii=False) + "\n"
-
-        directory = self._path.parent
-        directory.mkdir(mode=0o700, parents=True, exist_ok=True)
-        os.chmod(directory, 0o700)
-
-        descriptor, temp_name = tempfile.mkstemp(
-            dir=directory,
-            prefix=f".{self._path.name}.",
-            suffix=".tmp",
+        private_files.write_private_file(
+            self._path, json.dumps(document, ensure_ascii=False) + "\n"
         )
-        temp_path = Path(temp_name)
-        try:
-            with os.fdopen(descriptor, "w", encoding="utf-8", newline="\n") as handle:
-                handle.write(payload)
-                handle.flush()
-                os.fsync(handle.fileno())
-            os.chmod(temp_path, 0o600)
-            os.replace(temp_path, self._path)
-        finally:
-            temp_path.unlink(missing_ok=True)
-
-    def _quarantine(self) -> HistoryData:
-        stamp = time.strftime("%Y%m%dT%H%M%S", time.localtime())
-        target = self._path.with_name(f"{self._path.name}.corrupt-{stamp}")
-        suffix = 1
-        while target.exists():
-            target = self._path.with_name(f"{self._path.name}.corrupt-{stamp}-{suffix}")
-            suffix += 1
-        try:
-            os.replace(self._path, target)
-        except OSError:
-            return HistoryData()
-        return HistoryData()
 
 
 def _sanitize(

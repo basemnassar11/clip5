@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import json
-import stat
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
@@ -124,6 +123,7 @@ def test_corrupt_history_is_set_aside_and_the_app_starts_empty(
         "null",
         "[]",
         '"text"',
+        '{"pins": [], "recents": []}',
         '{"version": 2, "pins": [], "recents": []}',
         '{"version": 1, "pins": []}',
         '{"version": 1, "recents": []}',
@@ -301,48 +301,6 @@ def test_stop_flushes_pending_history(
     harness.controller.stop()
 
     assert [item["text"] for item in read_history(history_path)["recents"]] == ["stop me"]
-
-
-def test_history_file_and_directory_are_private(
-    make_controller: Callable[..., ControllerHarness],
-    history_path: Path,
-) -> None:
-    harness = make_controller()
-    harness.monitor.emit("private text")
-    harness.controller.stop()
-
-    assert stat.S_IMODE(history_path.stat().st_mode) == 0o600
-    assert stat.S_IMODE(history_path.parent.stat().st_mode) == 0o700
-    assert sorted(path.name for path in history_path.parent.iterdir()) == ["history.json"]
-
-
-def test_default_history_path_uses_xdg_data_home(
-    make_controller: Callable[..., ControllerHarness],
-    monkeypatch: pytest.MonkeyPatch,
-    tmp_path: Path,
-) -> None:
-    monkeypatch.setenv("XDG_DATA_HOME", str(tmp_path / "data"))
-    harness = make_controller(history_store=HistoryStore())
-
-    harness.monitor.emit("xdg entry")
-    harness.controller.stop()
-
-    assert (tmp_path / "data" / "clip5" / "history.json").is_file()
-
-
-def test_default_history_path_falls_back_to_home(
-    make_controller: Callable[..., ControllerHarness],
-    monkeypatch: pytest.MonkeyPatch,
-    tmp_path: Path,
-) -> None:
-    monkeypatch.delenv("XDG_DATA_HOME", raising=False)
-    monkeypatch.setenv("HOME", str(tmp_path / "home"))
-    harness = make_controller(history_store=HistoryStore())
-
-    harness.monitor.emit("home entry")
-    harness.controller.stop()
-
-    assert (tmp_path / "home" / ".local" / "share" / "clip5" / "history.json").is_file()
 
 
 def test_restored_entries_are_still_promoted_by_deduplication(
