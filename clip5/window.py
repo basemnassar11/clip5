@@ -57,6 +57,8 @@ class HudWindow(Gtk.Window):
         on_delete: Callable[[str], bool] | None = None,
         on_clear_all: Callable[[], None] | None = None,
         on_hide: Callable[[], None] | None = None,
+        on_collapse: Callable[[], None] | None = None,
+        on_expand: Callable[[], None] | None = None,
         initial_position: tuple[int, int] | None = None,
         on_position_changed: Callable[[int, int], None] | None = None,
     ) -> None:
@@ -71,6 +73,7 @@ class HudWindow(Gtk.Window):
         self._last_saved_position = initial_position
         self._on_position_changed = on_position_changed
         self._on_hide = on_hide
+        self._collapsed = False
         self._clamp_source: int | None = None
         self._position_save_source: int | None = None
         self._display: Gdk.Display | None = None
@@ -86,7 +89,8 @@ class HudWindow(Gtk.Window):
             on_unpin=on_unpin,
             on_delete=on_delete,
             on_clear_all=on_clear_all,
-            on_collapsed_changed=self._on_collapsed_changed,
+            on_collapse=on_collapse,
+            on_expand=on_expand,
         )
         self._surface = Gtk.EventBox()
         self._surface.add(self._view)
@@ -137,6 +141,9 @@ class HudWindow(Gtk.Window):
     def render(self, state: HUDState) -> None:
         """Render a snapshot and follow the controller's visibility."""
         self._view.render(state)
+        if state.collapsed != self._collapsed:
+            self._collapsed = state.collapsed
+            self._resize_for_mode(state.collapsed)
         self._sync_visibility(state.visible)
         self._schedule_clamp()
 
@@ -151,14 +158,10 @@ class HudWindow(Gtk.Window):
     def show_hud(self) -> None:
         """Show the HUD and place it at the saved or default position."""
         self.show_all()
-        self._view.apply_collapsed()
-        self._resize_for_mode(self._view.is_collapsed)
+        self._view.apply_collapsed(self._collapsed)
+        self._resize_for_mode(self._collapsed)
         self.present()
         self._place_if_needed()
-
-    def _on_collapsed_changed(self, collapsed: bool) -> None:
-        self._resize_for_mode(collapsed)
-        self._schedule_clamp()
 
     def _resize_for_mode(self, collapsed: bool) -> None:
         if collapsed:

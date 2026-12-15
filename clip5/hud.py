@@ -39,11 +39,7 @@ def _ignore_toggle_pause() -> None:
     return None
 
 
-def _ignore_clear_all() -> None:
-    return None
-
-
-def _ignore_collapsed(_collapsed: bool) -> None:
+def _ignore_request() -> None:
     return None
 
 
@@ -60,7 +56,8 @@ class HudView(Gtk.Box):
         on_unpin: Action | None = None,
         on_delete: Action | None = None,
         on_clear_all: Callable[[], None] | None = None,
-        on_collapsed_changed: Callable[[bool], None] | None = None,
+        on_collapse: Callable[[], None] | None = None,
+        on_expand: Callable[[], None] | None = None,
     ) -> None:
         super().__init__(orientation=Gtk.Orientation.VERTICAL, spacing=0)
         self._on_copy_back = on_copy_back
@@ -68,16 +65,14 @@ class HudView(Gtk.Box):
             on_toggle_pause if on_toggle_pause is not None else _ignore_toggle_pause
         )
         self._paused = False
-        self._collapsed = False
         self._on_pin = on_pin if on_pin is not None else _ignore_action
         self._on_unpin = on_unpin if on_unpin is not None else _ignore_action
         self._on_delete = on_delete if on_delete is not None else _ignore_action
         self._on_clear_all = (
-            on_clear_all if on_clear_all is not None else _ignore_clear_all
+            on_clear_all if on_clear_all is not None else _ignore_request
         )
-        self._on_collapsed_changed = (
-            on_collapsed_changed if on_collapsed_changed is not None else _ignore_collapsed
-        )
+        self._on_collapse = on_collapse if on_collapse is not None else _ignore_request
+        self._on_expand = on_expand if on_expand is not None else _ignore_request
         self._notice_source: int | None = None
         self._pause_indicator = self._build_pause_indicator()
         self._pause_button = self._build_pause_button()
@@ -115,34 +110,19 @@ class HudView(Gtk.Box):
         )
         self._body.pack_start(self._build_footer(), False, False, 0)
 
-        self._pill = PillView(on_expand=self.expand, on_drag_start=on_drag_start)
+        self._pill = PillView(on_expand=self._request_expand, on_drag_start=on_drag_start)
         self._pill.set_no_show_all(True)
         self.pack_start(self._body, True, True, 0)
         self.pack_start(self._pill, False, False, 0)
         self._empty.show()
 
-    @property
-    def is_collapsed(self) -> bool:
-        return self._collapsed
+    def apply_collapsed(self, collapsed: bool) -> None:
+        """Show the Pill or the expanded HUD, as the snapshot says."""
+        self._body.set_visible(not collapsed)
+        self._pill.set_visible(collapsed)
 
-    def collapse(self) -> None:
-        self.set_collapsed(True)
-
-    def expand(self) -> None:
-        self.set_collapsed(False)
-
-    def set_collapsed(self, collapsed: bool) -> None:
-        """Swap the expanded HUD for the Pill, or restore it."""
-        if collapsed == self._collapsed:
-            return
-        self._collapsed = collapsed
-        self.apply_collapsed()
-        self._on_collapsed_changed(collapsed)
-
-    def apply_collapsed(self) -> None:
-        """Show the Pill or the expanded HUD without notifying the window."""
-        self._body.set_visible(not self._collapsed)
-        self._pill.set_visible(self._collapsed)
+    def _request_expand(self) -> None:
+        defer(self._on_expand)
 
     def _build_pause_indicator(self) -> Gtk.Label:
         indicator = Gtk.Label(label="PAUSED")
@@ -174,7 +154,7 @@ class HudView(Gtk.Box):
         context = button.get_style_context()
         context.add_class("clip5-action")
         context.add_class("clip5-collapse")
-        button.connect("clicked", lambda _button: defer(self.collapse))
+        button.connect("clicked", lambda _button: defer(self._on_collapse))
         return button
 
     def _build_header(
@@ -270,6 +250,7 @@ class HudView(Gtk.Box):
         self._empty.set_visible(shown.empty)
         self._clear_button.set_sensitive(shown.clear_enabled)
         self._pill.render(shown)
+        self.apply_collapsed(shown.collapsed)
         if shown.notice is not None:
             self._show_notice(shown.notice)
 

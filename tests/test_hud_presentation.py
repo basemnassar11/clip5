@@ -154,3 +154,8 @@ def test_copy_failure_is_a_notice() -> None:
 )
 def test_click_versus_drag_threshold(dx: float, dy: float, drags: bool) -> None:
     assert exceeds_drag_threshold(dx, dy) is drags
+
+
+def test_collapsed_snapshot_shows_the_pill_and_hides_the_body() -> None:
+    assert present(HUDState(collapsed=True)).collapsed is True
+    assert present(HUDState()).collapsed is False
