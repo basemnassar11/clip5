@@ -230,11 +230,11 @@ Architecture pointers:
 
 ## Contributing
 
-Issues are welcome: bug reports, desktop quirks and ideas. Before you open a pull request, open an issue so we can agree on the change first. Pull requests are considered case by case, because Clip5 keeps its scope deliberately small.
+Issues are welcome: bug reports, desktop quirks and ideas. Before you open a pull request, open an issue first to agree on the change. Pull requests are considered case by case, because Clip5 keeps its scope deliberately small.
 
 ## Security
 
-Report a vulnerability privately through GitHub's [private vulnerability reporting](../../security/advisories/new), not in a public issue.
+Report a vulnerability privately through GitHub's [private vulnerability reporting](https://github.com/basemnassar11/clip5/security/advisories/new), not in a public issue.
 
 ## License
 
