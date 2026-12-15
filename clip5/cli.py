@@ -9,7 +9,6 @@ therefore routes its command to the primary instance and exits.
 from __future__ import annotations
 
 import argparse
-import shlex
 import sys
 from collections.abc import Sequence
 from enum import StrEnum
@@ -160,24 +159,22 @@ def _installer_action(arguments: Sequence[str]) -> str | None:
 
 
 def _run_installer(action: str) -> int:
-    from . import autostart, shortcuts
+    from . import integrations, shortcuts
 
-    launcher = autostart.installed_launcher()
     try:
         if action == "install-shortcut":
-            command = shlex.join([launcher, "--toggle"])
-            shortcuts.install(command)
+            integrations.install_shortcut()
             print(
-                f"clip5: installed {shortcuts.DISPLAY_BINDING} -> {launcher} --toggle"
+                f"clip5: installed {shortcuts.DISPLAY_BINDING} -> "
+                f"{integrations.shortcut_command()}"
             )
         elif action == "uninstall-shortcut":
-            shortcuts.uninstall()
+            integrations.remove_shortcut()
             print(f"clip5: removed the {shortcuts.DISPLAY_BINDING} keybinding")
         elif action == "install-autostart":
-            path = autostart.install(launcher)
-            print(f"clip5: installed autostart entry {path}")
+            print(f"clip5: installed autostart entry {integrations.install_autostart()}")
         elif action == "uninstall-autostart":
-            autostart.uninstall()
+            integrations.remove_autostart()
             print("clip5: removed the autostart entry")
     except (shortcuts.ShortcutError, OSError) as error:
         print(f"clip5: {error}", file=sys.stderr)

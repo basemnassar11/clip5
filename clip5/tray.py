@@ -16,7 +16,7 @@ try:
 except (ImportError, ValueError):  # pragma: no cover - host dependency
     AppIndicator = None
 
-from . import constants
+from . import constants, integrations
 from .logging import ApplicationLog
 from .models import HUDState
 
@@ -42,8 +42,6 @@ class Clip5Tray:
         on_resume: Callable[[], None],
         on_clear: Callable[[], None],
         on_quit: Callable[[], None],
-        on_toggle_shortcut: Callable[[], bool] | None = None,
-        on_toggle_autostart: Callable[[], bool] | None = None,
         log: ApplicationLog,
     ) -> None:
         self._on_show = on_show
@@ -52,8 +50,6 @@ class Clip5Tray:
         self._on_resume = on_resume
         self._on_clear = on_clear
         self._on_quit = on_quit
-        self._on_toggle_shortcut = on_toggle_shortcut
-        self._on_toggle_autostart = on_toggle_autostart
         self._log = log
         self._indicator = None
         self._menu: Gtk.Menu | None = None
@@ -103,12 +99,12 @@ class Clip5Tray:
         menu.append(self._clear_item)
 
         self._shortcut_item = Gtk.CheckMenuItem(label="Global shortcut")
-        self._shortcut_item.set_sensitive(self._on_toggle_shortcut is not None)
+        self._shortcut_item.set_active(integrations.shortcut_installed())
         self._shortcut_item.connect("toggled", self._on_shortcut_toggled)
         menu.append(self._shortcut_item)
 
         self._autostart_item = Gtk.CheckMenuItem(label="Start at login")
-        self._autostart_item.set_sensitive(self._on_toggle_autostart is not None)
+        self._autostart_item.set_active(integrations.autostart_installed())
         self._autostart_item.connect("toggled", self._on_autostart_toggled)
         menu.append(self._autostart_item)
 
@@ -179,16 +175,14 @@ class Clip5Tray:
             self._syncing = False
 
     def _on_shortcut_toggled(self, _item: Gtk.CheckMenuItem) -> None:
-        if self._syncing or self._on_toggle_shortcut is None:
+        if self._syncing:
             return
-        installed = self._on_toggle_shortcut()
-        self.set_shortcut_installed(installed)
+        self.set_shortcut_installed(integrations.toggle_shortcut(self._log))
 
     def _on_autostart_toggled(self, _item: Gtk.CheckMenuItem) -> None:
-        if self._syncing or self._on_toggle_autostart is None:
+        if self._syncing:
             return
-        installed = self._on_toggle_autostart()
-        self.set_autostart_installed(installed)
+        self.set_autostart_installed(integrations.toggle_autostart(self._log))
 
     def _on_show_toggled(self, item: Gtk.CheckMenuItem) -> None:
         if self._syncing:
