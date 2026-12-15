@@ -10,6 +10,7 @@ history, destroy the HUD, and leave no process behind.
 from __future__ import annotations
 
 import signal
+import shlex
 import sys
 import time
 from collections.abc import Callable
@@ -20,7 +21,7 @@ gi.require_version("Gtk", "3.0")
 
 from gi.repository import Gio, GLib, Gtk
 
-from . import __version__, constants
+from . import __version__, autostart, constants, shortcuts
 from .capture import CaptureGate, LoopGuard
 from .cli import Command, CommandLineError, parse_command
 from .config import Config, ConfigStore
@@ -207,10 +208,14 @@ class Clip5Application(Gtk.Application):
                 on_resume=self._controller.resume,
                 on_clear=self._controller.clear_all,
                 on_quit=self.quit,
+                on_toggle_shortcut=self._toggle_shortcut,
+                on_toggle_autostart=self._toggle_autostart,
                 log=self._log,
             )
             self._controller.subscribe(self._tray.render)
             self._tray.render(self._controller.snapshot())
+            self._tray.set_shortcut_installed(shortcuts.is_installed())
+            self._tray.set_autostart_installed(autostart.is_installed())
         return self._window
 
     def _request_quit(self) -> None:
@@ -246,6 +251,39 @@ class Clip5Application(Gtk.Application):
         except OSError as error:
             self._log.error("config-save-failed", type(error).__name__)
             print(f"clip5: could not save the window position: {error}", file=sys.stderr)
+
+    def _launcher(self) -> str:
+        return autostart.installed_launcher()
+
+    def _toggle_shortcut(self) -> bool:
+        try:
+            if shortcuts.is_installed():
+                shortcuts.uninstall()
+                installed = False
+            else:
+                shortcuts.install(shlex.join([self._launcher(), "--toggle"]))
+                installed = True
+        except (shortcuts.ShortcutError, OSError) as error:
+            self._log.warning("shortcut-toggle-failed", type(error).__name__)
+            installed = shortcuts.is_installed()
+        if self._tray is not None:
+            self._tray.set_shortcut_installed(installed)
+        return installed
+
+    def _toggle_autostart(self) -> bool:
+        try:
+            if autostart.is_installed():
+                autostart.uninstall()
+                installed = False
+            else:
+                autostart.install(self._launcher())
+                installed = True
+        except OSError as error:
+            self._log.warning("autostart-toggle-failed", type(error).__name__)
+            installed = autostart.is_installed()
+        if self._tray is not None:
+            self._tray.set_autostart_installed(installed)
+        return installed
 
 
 def _command_arguments(arguments: list[str]) -> list[str]:

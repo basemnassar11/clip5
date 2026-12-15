@@ -34,6 +34,8 @@ class Clip5Tray:
         on_resume: Callable[[], None],
         on_clear: Callable[[], None],
         on_quit: Callable[[], None],
+        on_toggle_shortcut: Callable[[], bool] | None = None,
+        on_toggle_autostart: Callable[[], bool] | None = None,
         log: ApplicationLog,
     ) -> None:
         self._on_show = on_show
@@ -42,12 +44,16 @@ class Clip5Tray:
         self._on_resume = on_resume
         self._on_clear = on_clear
         self._on_quit = on_quit
+        self._on_toggle_shortcut = on_toggle_shortcut
+        self._on_toggle_autostart = on_toggle_autostart
         self._log = log
         self._indicator = None
         self._menu: Gtk.Menu | None = None
         self._show_item: Gtk.CheckMenuItem | None = None
         self._pause_item: Gtk.CheckMenuItem | None = None
         self._clear_item: Gtk.MenuItem | None = None
+        self._shortcut_item: Gtk.CheckMenuItem | None = None
+        self._autostart_item: Gtk.CheckMenuItem | None = None
         self._syncing = False
 
         if AppIndicator is None:
@@ -86,6 +92,16 @@ class Clip5Tray:
         self._clear_item = Gtk.MenuItem(label="Clear All")
         self._clear_item.connect("activate", self._on_clear_activated)
         menu.append(self._clear_item)
+
+        self._shortcut_item = Gtk.CheckMenuItem(label="Global shortcut")
+        self._shortcut_item.set_sensitive(self._on_toggle_shortcut is not None)
+        self._shortcut_item.connect("toggled", self._on_shortcut_toggled)
+        menu.append(self._shortcut_item)
+
+        self._autostart_item = Gtk.CheckMenuItem(label="Start at login")
+        self._autostart_item.set_sensitive(self._on_toggle_autostart is not None)
+        self._autostart_item.connect("toggled", self._on_autostart_toggled)
+        menu.append(self._autostart_item)
 
         menu.append(Gtk.SeparatorMenuItem())
 
@@ -129,6 +145,38 @@ class Clip5Tray:
         self._show_item = None
         self._pause_item = None
         self._clear_item = None
+        self._shortcut_item = None
+        self._autostart_item = None
+
+    def set_shortcut_installed(self, installed: bool) -> None:
+        if self._shortcut_item is None:
+            return
+        self._syncing = True
+        try:
+            self._shortcut_item.set_active(installed)
+        finally:
+            self._syncing = False
+
+    def set_autostart_installed(self, installed: bool) -> None:
+        if self._autostart_item is None:
+            return
+        self._syncing = True
+        try:
+            self._autostart_item.set_active(installed)
+        finally:
+            self._syncing = False
+
+    def _on_shortcut_toggled(self, item: Gtk.CheckMenuItem) -> None:
+        if self._syncing or self._on_toggle_shortcut is None:
+            return
+        installed = self._on_toggle_shortcut()
+        self.set_shortcut_installed(installed)
+
+    def _on_autostart_toggled(self, item: Gtk.CheckMenuItem) -> None:
+        if self._syncing or self._on_toggle_autostart is None:
+            return
+        installed = self._on_toggle_autostart()
+        self.set_autostart_installed(installed)
 
     def _on_show_toggled(self, item: Gtk.CheckMenuItem) -> None:
         if self._syncing:

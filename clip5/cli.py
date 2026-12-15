@@ -9,6 +9,7 @@ therefore routes its command to the primary instance and exits.
 from __future__ import annotations
 
 import argparse
+import shlex
 import sys
 from collections.abc import Sequence
 from enum import StrEnum
@@ -82,6 +83,28 @@ def build_parser() -> CommandLineParser:
             help=COMMAND_HELP[command],
         )
     parser.set_defaults(command=Command.SHOW)
+
+    integrations = parser.add_argument_group("desktop integration")
+    integrations.add_argument(
+        "--install-shortcut",
+        action="store_true",
+        help="install the opt-in Super+Shift+V GNOME keybinding",
+    )
+    integrations.add_argument(
+        "--uninstall-shortcut",
+        action="store_true",
+        help="remove the Clip5 Super+Shift+V keybinding",
+    )
+    integrations.add_argument(
+        "--install-autostart",
+        action="store_true",
+        help="start Clip5 at GNOME login",
+    )
+    integrations.add_argument(
+        "--uninstall-autostart",
+        action="store_true",
+        help="stop starting Clip5 at GNOME login",
+    )
     return parser
 
 
@@ -99,8 +122,13 @@ def parse_command(argv: Sequence[str] | None = None) -> Command:
 
 
 def main(argv: Sequence[str] | None = None) -> int:
+    raw_arguments = list(argv) if argv is not None else sys.argv[1:]
+    installer_action = _installer_action(raw_arguments)
+    if installer_action is not None:
+        return _run_installer(installer_action)
+
     try:
-        command = parse_command(argv)
+        command = parse_command(raw_arguments)
     except CommandLineError as error:
         return error.status
 
@@ -114,6 +142,47 @@ def main(argv: Sequence[str] | None = None) -> int:
     from .app import Clip5Application
 
     return Clip5Application().run(["clip5", COMMAND_OPTIONS[command]])
+
+
+_INSTALLER_FLAGS = {
+    "--install-shortcut": "install-shortcut",
+    "--uninstall-shortcut": "uninstall-shortcut",
+    "--install-autostart": "install-autostart",
+    "--uninstall-autostart": "uninstall-autostart",
+}
+
+
+def _installer_action(arguments: Sequence[str]) -> str | None:
+    for flag, action in _INSTALLER_FLAGS.items():
+        if flag in arguments:
+            return action
+    return None
+
+
+def _run_installer(action: str) -> int:
+    from . import autostart, shortcuts
+
+    launcher = autostart.installed_launcher()
+    try:
+        if action == "install-shortcut":
+            command = shlex.join([launcher, "--toggle"])
+            shortcuts.install(command)
+            print(
+                f"clip5: installed {shortcuts.DISPLAY_BINDING} -> {launcher} --toggle"
+            )
+        elif action == "uninstall-shortcut":
+            shortcuts.uninstall()
+            print(f"clip5: removed the {shortcuts.DISPLAY_BINDING} keybinding")
+        elif action == "install-autostart":
+            path = autostart.install(launcher)
+            print(f"clip5: installed autostart entry {path}")
+        elif action == "uninstall-autostart":
+            autostart.uninstall()
+            print("clip5: removed the autostart entry")
+    except (shortcuts.ShortcutError, OSError) as error:
+        print(f"clip5: {error}", file=sys.stderr)
+        return 1
+    return 0
 
 
 def _log_refusal(error: backend.BackendError) -> None:
