@@ -1,0 +1,119 @@
+"""The Pins and Recents history model."""
+
+from __future__ import annotations
+
+import time
+from collections.abc import Callable, Iterable
+from dataclasses import replace
+
+from . import constants
+from .models import Entry
+
+
+class HistoryEngine:
+    """Holds Pins and Recents newest first, each capped at its own capacity.
+
+    Deduplication is global and exact-match: capturing text that already has an
+    Entry promotes a Recent to the front as a fresh Entry, while a Pin is left
+    untouched and no Recent is added. Pins never consume Recents slots and are
+    only evicted when the user unpins or deletes them.
+    """
+
+    def __init__(
+        self,
+        capacity: int = constants.RECENTS_CAPACITY,
+        clock: Callable[[], float] = time.monotonic,
+        pin_capacity: int = constants.PINS_CAPACITY,
+    ) -> None:
+        self._capacity = max(0, capacity)
+        self._pin_capacity = max(0, pin_capacity)
+        self._clock = clock
+        self._recents: list[Entry] = []
+        self._pins: list[Entry] = []
+
+    def capture(self, text: str) -> bool:
+        if _find(self._pins, text) is not None:
+            return False
+        self._recents = [entry for entry in self._recents if entry.text != text]
+        entry = Entry(text=text, captured_at=self._clock())
+        self._recents.insert(0, entry)
+        del self._recents[self._capacity :]
+        return True
+
+    def pin(self, text: str) -> bool:
+        """Move a Recent into Pins; refuse at the Pin Limit or when unknown."""
+        if _find(self._pins, text) is not None:
+            return True
+        index = _index(self._recents, text)
+        if index is None or len(self._pins) >= self._pin_capacity:
+            return False
+        entry = replace(self._recents.pop(index), pinned_at=self._clock())
+        self._pins.insert(0, entry)
+        return True
+
+    def unpin(self, text: str) -> bool:
+        """Return a Pin to the front of Recents, evicting the oldest if full."""
+        index = _index(self._pins, text)
+        if index is None:
+            return False
+        entry = replace(self._pins.pop(index), pinned_at=None)
+        self._recents = [item for item in self._recents if item.text != text]
+        self._recents.insert(0, entry)
+        del self._recents[self._capacity :]
+        return True
+
+    def delete(self, text: str) -> bool:
+        """Remove an Entry from whichever section holds it."""
+        before = len(self._recents) + len(self._pins)
+        self._recents = [entry for entry in self._recents if entry.text != text]
+        self._pins = [entry for entry in self._pins if entry.text != text]
+        return len(self._recents) + len(self._pins) != before
+
+    def clear(self) -> bool:
+        """Empty Pins and Recents, reporting whether anything was removed."""
+        if not self._recents and not self._pins:
+            return False
+        self._recents = []
+        self._pins = []
+        return True
+
+    def restore(self, recents: Iterable[Entry] = (), pins: Iterable[Entry] = ()) -> None:
+        """Replace the history with sanitized entries, newest first."""
+        self._pins = [
+            replace(entry, pinned_at=entry.pinned_at if entry.pinned_at is not None else entry.captured_at)
+            for entry in _unique(pins)[: self._pin_capacity]
+        ]
+        pinned_text = {entry.text for entry in self._pins}
+        self._recents = [
+            replace(entry, pinned_at=None)
+            for entry in _unique(recents, excluded=pinned_text)[: self._capacity]
+        ]
+
+    def entries(self) -> tuple[Entry, ...]:
+        return tuple(self._recents)
+
+    def pins(self) -> tuple[Entry, ...]:
+        return tuple(self._pins)
+
+
+def _index(entries: list[Entry], text: str) -> int | None:
+    for index, entry in enumerate(entries):
+        if entry.text == text:
+            return index
+    return None
+
+
+def _find(entries: list[Entry], text: str) -> Entry | None:
+    index = _index(entries, text)
+    return None if index is None else entries[index]
+
+
+def _unique(entries: Iterable[Entry], excluded: set[str] | None = None) -> list[Entry]:
+    seen = set(excluded or ())
+    unique: list[Entry] = []
+    for entry in entries:
+        if entry.text in seen:
+            continue
+        seen.add(entry.text)
+        unique.append(entry)
+    return unique

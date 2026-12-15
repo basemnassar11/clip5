@@ -1,0 +1,60 @@
+# Clip5
+
+Clip5 is a floating clipboard-history widget for Ubuntu GNOME. It captures short text values copied to the system clipboard and keeps a small, user-curated set available for re-copying.
+
+## Language
+
+**Entry**:
+A non-empty text value captured from the system clipboard, with its capture time and pinned state.
+_Avoid_: Item, clip, record, snippet
+
+**Capture**:
+The act of accepting clipboard text into Clip5 as an **Entry**, after the **Sensitive Filter** and **Deduplication**.
+_Avoid_: Record, listen, sniff, poll
+
+**Recents**:
+The five most recently **Captured** **Entries** that are not **Pins**, ordered newest first. A sixth such **Entry** evicts the oldest one.
+_Avoid_: History, buffer, queue, stack
+
+**Pin**:
+An **Entry** the user has protected from eviction. **Pins** are displayed above **Recents** and do not occupy **Recents** slots.
+_Avoid_: Favorite, bookmark, lock, saved item
+
+**Pin Limit**:
+The maximum of five **Pins** that may exist at once.
+
+**Copy-back**:
+Writing an existing **Entry** to the system clipboard from the **HUD**.
+_Avoid_: Paste, re-copy, auto-paste
+
+**Loop Guard**:
+The mechanism that prevents a **Copy-back** from being **Captured**.
+_Avoid_: Echo suppression, deduplication, debounce
+
+**Deduplication**:
+The rejection of a **Capture** whose text already belongs to an **Entry**. An **Entry** in **Recents** becomes the newest; a **Pin** remains a **Pin**.
+_Avoid_: Duplicate check, dedupe
+
+**Pause**:
+A session-scoped state in which clipboard text is not **Captured**. Existing **Entries** remain visible.
+_Avoid_: Incognito, disable, stop
+
+**Sensitive Filter**:
+A configurable set of patterns that marks clipboard text as ineligible for **Capture**.
+_Avoid_: Blacklist, blocklist, denylist, scrubber
+
+**HUD**:
+The always-on-top floating window that displays **Pins** and **Recents**.
+_Avoid_: Widget, overlay, popup
+
+**Pill**:
+The collapsed form of the **HUD**, showing a compact handle and the number of **Entries**.
+_Avoid_: Mini-mode, collapsed window, dock
+
+**Sticky**:
+The **HUD** property of appearing on every workspace. Not the same as **Always-on-top**.
+_Avoid_: Pinned, topmost
+
+**Always-on-top**:
+The **HUD** property of stacking above normal windows. Not the same as **Sticky**.
+_Avoid_: Sticky, topmost
