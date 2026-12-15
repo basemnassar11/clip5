@@ -174,11 +174,14 @@ def test_loop_guard_suppresses_only_the_next_matching_event(
     harness = make_controller()
     harness.monitor.emit("make build")
     harness.controller.copy_back("make build")
+    harness.clock.advance(0.5)
 
     harness.monitor.emit("make build")
     harness.monitor.emit("make build")
 
-    assert recents_text(harness) == ["make build", "make build"]
+    (entry,) = harness.controller.snapshot().recents
+    assert entry.text == "make build"
+    assert entry.captured_at == harness.clock.now
 
 
 def test_loop_guard_expires_so_a_later_intentional_copy_is_captured(
@@ -186,12 +189,118 @@ def test_loop_guard_expires_so_a_later_intentional_copy_is_captured(
 ) -> None:
     harness = make_controller()
     harness.monitor.emit("make build")
+    original = harness.controller.snapshot().recents[0]
     harness.controller.copy_back("make build")
 
     harness.clock.advance(2.1)
     harness.monitor.emit("make build")
 
-    assert recents_text(harness) == ["make build", "make build"]
+    (entry,) = harness.controller.snapshot().recents
+    assert entry.text == "make build"
+    assert entry.captured_at == harness.clock.now
+    assert entry.captured_at > original.captured_at
+
+
+def test_capturing_existing_text_promotes_it_to_the_front_without_duplicating(
+    make_controller: Callable[..., ControllerHarness],
+) -> None:
+    harness = make_controller()
+    for text in ("first", "second", "third"):
+        harness.monitor.emit(text)
+        harness.clock.advance(1.0)
+    harness.states.clear()
+
+    harness.monitor.emit("first")
+
+    state = harness.controller.snapshot()
+    assert [entry.text for entry in state.recents] == ["first", "third", "second"]
+    assert len(state.recents) == 3
+    assert state.recents[0].captured_at == harness.clock.now
+    assert harness.states == [state]
+
+
+def test_consecutive_identical_captures_produce_one_entry(
+    make_controller: Callable[..., ControllerHarness],
+) -> None:
+    harness = make_controller()
+
+    harness.monitor.emit("git status")
+    harness.clock.advance(1.0)
+    harness.monitor.emit("git status")
+
+    (entry,) = harness.controller.snapshot().recents
+    assert entry.text == "git status"
+    assert entry.captured_at == harness.clock.now
+    assert harness.controller.snapshot().count == 1
+
+
+def test_promoting_the_oldest_entry_moves_it_to_the_front_and_keeps_five(
+    make_controller: Callable[..., ControllerHarness],
+) -> None:
+    harness = make_controller()
+    for number in range(5):
+        harness.monitor.emit(f"entry {number}")
+        harness.clock.advance(1.0)
+
+    harness.monitor.emit("entry 0")
+
+    state = harness.controller.snapshot()
+    assert [entry.text for entry in state.recents] == [
+        "entry 0",
+        "entry 4",
+        "entry 3",
+        "entry 2",
+        "entry 1",
+    ]
+    assert state.recents[0].captured_at == harness.clock.now
+    assert state.count == 5
+
+
+def test_promoting_the_oldest_entry_below_capacity_does_not_duplicate_it(
+    make_controller: Callable[..., ControllerHarness],
+) -> None:
+    harness = make_controller()
+    for text in ("alpha", "beta", "gamma"):
+        harness.monitor.emit(text)
+        harness.clock.advance(1.0)
+
+    harness.monitor.emit("alpha")
+
+    state = harness.controller.snapshot()
+    assert [entry.text for entry in state.recents] == ["alpha", "gamma", "beta"]
+    assert state.count == 3
+
+
+def test_promotion_then_a_new_capture_evicts_the_oldest_entry(
+    make_controller: Callable[..., ControllerHarness],
+) -> None:
+    harness = make_controller()
+    for number in range(5):
+        harness.monitor.emit(f"entry {number}")
+        harness.clock.advance(1.0)
+
+    harness.monitor.emit("entry 2")
+    harness.monitor.emit("entry 5")
+
+    assert recents_text(harness) == [
+        "entry 5",
+        "entry 2",
+        "entry 4",
+        "entry 3",
+        "entry 1",
+    ]
+
+
+def test_deduplication_matches_text_exactly_and_stores_it_verbatim(
+    make_controller: Callable[..., ControllerHarness],
+) -> None:
+    harness = make_controller()
+
+    harness.monitor.emit("make test")
+    harness.monitor.emit("make test ")
+    harness.monitor.emit("MAKE TEST")
+
+    assert recents_text(harness) == ["MAKE TEST", "make test ", "make test"]
 
 
 def test_snapshot_reflects_the_observable_state(

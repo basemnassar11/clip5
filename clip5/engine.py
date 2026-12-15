@@ -12,7 +12,8 @@ from .models import Entry
 class HistoryEngine:
     """Holds Recents newest first, capped at the configured capacity.
 
-    Ticket #5 extends this module with exact-match Deduplication and promotion.
+    Deduplication is global and exact-match: capturing text that already has an
+    Entry promotes it to the front as a fresh Entry with a new capture time.
     """
 
     def __init__(
@@ -25,6 +26,7 @@ class HistoryEngine:
         self._recents: list[Entry] = []
 
     def capture(self, text: str) -> Entry:
+        self._recents = [entry for entry in self._recents if entry.text != text]
         entry = Entry(text=text, captured_at=self._clock())
         self._recents.insert(0, entry)
         del self._recents[self._capacity :]
