@@ -4,4 +4,5 @@ set -euo pipefail
 "$(dirname "$0")/check-size"
 command -v ruff >/dev/null || { echo "pre-commit: ruff not found (pipx install ruff)" >&2; exit 1; }
 ruff check .
-python3 -m pytest -q
+# Unset git's hook variables so tests that run git never touch this repo.
+env -u GIT_INDEX_FILE -u GIT_DIR -u GIT_WORK_TREE -u GIT_PREFIX python3 -m pytest -q

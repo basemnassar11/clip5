@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# Fail unless clip5.__version__ on HEAD is greater than on BASE (default: main).
+# Fail unless clip5.__version__ on HEAD is greater than on BASE (default: origin/main).
 # Usage: scripts/check-version.sh [base-ref]
 set -euo pipefail
-base="${1:-main}"
+base="${1:-origin/main}"
 read_version() { git show "$1:clip5/__init__.py" | sed -n 's/^__version__ = "\(.*\)"$/\1/p'; }
 old=$(read_version "$base")
 new=$(read_version HEAD)
