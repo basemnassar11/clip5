@@ -14,7 +14,7 @@ CORNER = (1920 - 380 - constants.HUD_MARGIN, 1040 - 300 - constants.HUD_MARGIN)
 
 def first_map(remembered, monitors=BOTH, primary=0) -> tuple[HudPlacement, Outcome]:
     placement = HudPlacement(remembered)
-    outcome = placement.handle(Event.FIRST_MAP, monitors=monitors, primary=primary, size=SIZE)
+    outcome = placement.handle(Event.LAYOUT_CHANGED, monitors=monitors, primary=primary, size=SIZE)
     return placement, outcome
 
 
@@ -44,9 +44,11 @@ def test_partly_off_screen_remembered_position_is_clamped() -> None:
     assert outcome.move_to == (3200 - 380, 0)
 
 
-def test_second_first_map_does_nothing() -> None:
+def test_a_layout_change_that_still_fits_after_placement_does_not_place_again() -> None:
     placement, _ = first_map(None)
-    again = placement.handle(Event.FIRST_MAP, monitors=BOTH, primary=0, size=SIZE, position=CORNER)
+    again = placement.handle(
+        Event.LAYOUT_CHANGED, monitors=BOTH, primary=0, size=SIZE, position=CORNER
+    )
     assert again == Outcome(None, False)
 
 
@@ -54,13 +56,13 @@ def test_window_straddling_two_monitors_follows_its_centre() -> None:
     placement, _ = first_map(None)
     # Centre (2010, 650) lies on the second monitor: clamp into its work area.
     outcome = placement.handle(
-        Event.SIZE_CHANGED, monitors=BOTH, primary=0, size=SIZE, position=(1820, 500)
+        Event.LAYOUT_CHANGED, monitors=BOTH, primary=0, size=SIZE, position=(1820, 500)
     )
     assert outcome.move_to == (1920, 500)
 
     # Centre (1810, 650) lies on the primary monitor: clamp into that one.
     outcome = placement.handle(
-        Event.SIZE_CHANGED, monitors=BOTH, primary=0, size=SIZE, position=(1620, 500)
+        Event.LAYOUT_CHANGED, monitors=BOTH, primary=0, size=SIZE, position=(1620, 500)
     )
     assert outcome.move_to == (1920 - 380, 500)
 
@@ -68,7 +70,7 @@ def test_window_straddling_two_monitors_follows_its_centre() -> None:
 def test_size_change_near_the_bottom_edge_clamps_up() -> None:
     placement, _ = first_map(None)
     outcome = placement.handle(
-        Event.SIZE_CHANGED, monitors=BOTH, primary=0, size=(380, 600), position=CORNER
+        Event.LAYOUT_CHANGED, monitors=BOTH, primary=0, size=(380, 600), position=CORNER
     )
     assert outcome.move_to == (CORNER[0], 1040 - 600)
 
@@ -76,7 +78,7 @@ def test_size_change_near_the_bottom_edge_clamps_up() -> None:
 def test_size_change_that_still_fits_does_not_move() -> None:
     placement, _ = first_map(None)
     outcome = placement.handle(
-        Event.SIZE_CHANGED, monitors=BOTH, primary=0, size=(96, 34), position=CORNER
+        Event.LAYOUT_CHANGED, monitors=BOTH, primary=0, size=(96, 34), position=CORNER
     )
     assert outcome == Outcome(None, False)
 
@@ -84,27 +86,29 @@ def test_size_change_that_still_fits_does_not_move() -> None:
 def test_monitor_removed_after_placement_moves_the_hud_onto_the_primary() -> None:
     placement, _ = first_map((2000, 100))
     outcome = placement.handle(
-        Event.MONITORS_CHANGED, monitors=(PRIMARY,), primary=0, size=SIZE, position=(2000, 100)
+        Event.LAYOUT_CHANGED, monitors=(PRIMARY,), primary=0, size=SIZE, position=(2000, 100)
     )
     assert outcome.move_to == (1920 - 380, 100)
 
 
-def test_events_before_first_placement_do_nothing() -> None:
+def test_a_settle_before_first_placement_does_nothing() -> None:
     placement = HudPlacement(None)
-    for event in (Event.SIZE_CHANGED, Event.MONITORS_CHANGED, Event.MOVED):
-        outcome = placement.handle(event, monitors=BOTH, primary=0, size=SIZE, position=(5, 5))
-        assert outcome == Outcome(None, False)
+    outcome = placement.handle(Event.MOVED, position=(5, 5))
+    assert outcome == Outcome(None, False)
 
 
 def test_unrealised_window_size_does_nothing() -> None:
     placement = HudPlacement(None)
-    outcome = placement.handle(Event.FIRST_MAP, monitors=BOTH, primary=0, size=(1, 1))
+    outcome = placement.handle(Event.LAYOUT_CHANGED, monitors=BOTH, primary=0, size=(1, 1))
     assert outcome == Outcome(None, False)
+    # Not placed yet: the next layout change with a real size still places it.
+    again = placement.handle(Event.LAYOUT_CHANGED, monitors=BOTH, primary=0, size=SIZE)
+    assert again.move_to == CORNER
 
 
 def test_no_monitors_does_nothing() -> None:
     placement = HudPlacement(None)
-    outcome = placement.handle(Event.FIRST_MAP, monitors=(), primary=0, size=SIZE)
+    outcome = placement.handle(Event.LAYOUT_CHANGED, monitors=(), primary=0, size=SIZE)
     assert outcome == Outcome(None, False)
 
 
@@ -112,14 +116,26 @@ def test_moving_to_a_new_position_saves_once() -> None:
     placement, _ = first_map((100, 100))
     moved = placement.handle(Event.MOVED, monitors=BOTH, primary=0, size=SIZE, position=(300, 300))
     assert moved == Outcome(None, True)
+    placement.saved((300, 300))
     again = placement.handle(Event.MOVED, monitors=BOTH, primary=0, size=SIZE, position=(300, 300))
     assert again.save is False
+
+
+def test_a_save_that_was_never_confirmed_is_asked_for_again() -> None:
+    placement, _ = first_map((100, 100))
+    first = placement.handle(Event.MOVED, position=(300, 300))
+    assert first.save is True
+    # The caller's save failed, so it never calls saved(): the same position still needs saving.
+    retry = placement.handle(Event.MOVED, position=(300, 300))
+    assert retry.save is True
 
 
 def test_moving_back_to_the_last_saved_position_does_not_save() -> None:
     placement, _ = first_map((100, 100))
     placement.handle(Event.MOVED, monitors=BOTH, primary=0, size=SIZE, position=(300, 300))
+    placement.saved((300, 300))
     placement.handle(Event.MOVED, monitors=BOTH, primary=0, size=SIZE, position=(100, 100))
+    placement.saved((100, 100))
     # (100, 100) was saved last, so returning to it later saves nothing.
     back = placement.handle(Event.MOVED, monitors=BOTH, primary=0, size=SIZE, position=(100, 100))
     assert back.save is False
@@ -139,6 +155,8 @@ def test_a_new_default_corner_is_saved_once_settled() -> None:
         Event.MOVED, monitors=BOTH, primary=0, size=SIZE, position=outcome.move_to
     )
     assert settled.save is True
+    placement.saved(outcome.move_to)
+    assert placement.handle(Event.MOVED, position=outcome.move_to).save is False
 
 
 def test_a_settled_move_is_reported_even_without_geometry() -> None:

@@ -173,12 +173,12 @@ class Clip5Tray:
     def _on_shortcut_toggled(self, _item: Gtk.CheckMenuItem) -> None:
         if self._syncing:
             return
-        self.set_shortcut_installed(self._integrations.toggle_shortcut(self._log))
+        self.set_shortcut_installed(self._integrations.toggle_shortcut())
 
     def _on_autostart_toggled(self, _item: Gtk.CheckMenuItem) -> None:
         if self._syncing:
             return
-        self.set_autostart_installed(self._integrations.toggle_autostart(self._log))
+        self.set_autostart_installed(self._integrations.toggle_autostart())
 
     def _on_show_toggled(self, item: Gtk.CheckMenuItem) -> None:
         if self._syncing:

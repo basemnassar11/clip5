@@ -58,11 +58,11 @@ class Clip5Application(Gtk.Application):
         self._window: HudWindow | None = None
         self._controller: ClipController | None = None
         self._tray: Clip5Tray | None = None
-        self._integrations: Integrations = for_system()
+        self._log: ApplicationLog = create_log()
+        self._integrations: Integrations = for_system(self._log)
         self._config_store = ConfigStore()
         self._config = Config()
         self._signal_sources: dict[int, int] = {}
-        self._log: ApplicationLog = create_log()
         self._holding = False
 
     def do_startup(self) -> None:  # noqa: N802 - GTK vfunc name
@@ -210,13 +210,16 @@ class Clip5Application(Gtk.Application):
             self.release()
         Gtk.Application.do_shutdown(self)
 
-    def _remember_position(self, x: int, y: int) -> None:
+    def _remember_position(self, x: int, y: int) -> bool:
+        """Save the window position; False means it was not saved and should be retried."""
         self._config = self._config.with_position(x, y)
         try:
             self._config_store.save(self._config)
         except OSError as error:
             self._log.error("config-save-failed", type(error).__name__)
             print(f"clip5: could not save the window position: {error}", file=sys.stderr)
+            return False
+        return True
 
 
 def _command_arguments(arguments: list[str]) -> list[str]:

@@ -176,8 +176,8 @@ def _installer_action(arguments: Sequence[str]) -> str | None:
 def _run_installer(action: str) -> int:
     from . import integrations
 
-    desktop = integrations.for_system()
     try:
+        desktop = integrations.for_system()
         if action == "install-shortcut":
             desktop.install_shortcut()
             print(

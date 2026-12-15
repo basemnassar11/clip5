@@ -6,6 +6,8 @@ import json
 from collections.abc import Callable
 from pathlib import Path
 
+import pytest
+
 from clip5.storage import HistoryStore
 from conftest import ControllerHarness
 
@@ -111,3 +113,43 @@ def test_the_history_file_reader_leaves_deduplication_and_caps_to_the_model(
 
     assert len(data.pins) == 8
     assert len(data.recents) == 8
+
+
+@pytest.mark.parametrize(
+    "content",
+    [
+        '{"pins": [], "recents": []}',
+        '{"version": 2, "pins": [], "recents": []}',
+        '{"version": 1, "pins": []}',
+        '{"version": 1, "recents": []}',
+        '{"version": 1, "pins": {}, "recents": []}',
+        '{"version": 1, "pins": [], "recents": {}}',
+    ],
+)
+def test_a_history_with_the_wrong_shape_is_set_aside_and_the_app_starts_empty(
+    make_controller: Make, history_path: Path, content: str
+) -> None:
+    history_path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+    history_path.write_text(content, encoding="utf-8")
+
+    state = make_controller().controller.snapshot()
+
+    assert state.pins == () and state.recents == ()
+    assert not history_path.exists()
+    (aside,) = history_path.parent.glob("history.json.corrupt-*")
+    assert aside.read_text(encoding="utf-8") == content
+
+
+def test_a_missing_or_unreadable_capture_time_restores_as_zero(
+    make_controller: Make, history_path: Path
+) -> None:
+    write_history(
+        history_path,
+        pins=[entry("pin", "bad time")],
+        recents=[entry("later", "later"), {"text": "missing"}],
+    )
+
+    state = make_controller().controller.snapshot()
+
+    assert [e.captured_at for e in state.pins] == [0.0]
+    assert [e.captured_at for e in state.recents] == [0.0, 0.0]

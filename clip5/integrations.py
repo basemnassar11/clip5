@@ -17,11 +17,16 @@ from .shortcuts import DISPLAY_BINDING, GSettings, ShortcutError, SubprocessGSet
 
 class Integrations:
     def __init__(
-        self, gsettings: GSettings, autostart_path: Path, launcher: str
+        self,
+        gsettings: GSettings,
+        autostart_path: Path,
+        launcher: str,
+        log: ApplicationLog | None = None,
     ) -> None:
         self._gsettings = gsettings
         self._autostart_path = autostart_path
         self._launcher = launcher
+        self._log = log
 
     @property
     def shortcut_binding(self) -> str:
@@ -49,29 +54,29 @@ class Integrations:
     def uninstall_autostart(self) -> bool:
         return autostart.uninstall(self._autostart_path)
 
-    def toggle_shortcut(self, log: ApplicationLog | None = None) -> bool:
+    def toggle_shortcut(self) -> bool:
         return _toggle(
             "shortcut",
             self.shortcut_installed,
             self.install_shortcut,
             self.uninstall_shortcut,
-            log,
+            self._log,
         )
 
-    def toggle_autostart(self, log: ApplicationLog | None = None) -> bool:
+    def toggle_autostart(self) -> bool:
         return _toggle(
             "autostart",
             self.autostart_installed,
             self.install_autostart,
             self.uninstall_autostart,
-            log,
+            self._log,
         )
 
 
-def for_system() -> Integrations:
+def for_system(log: ApplicationLog | None = None) -> Integrations:
     """Integrations bound to the real ``gsettings``, autostart path and launcher."""
     return Integrations(
-        SubprocessGSettings(), autostart.default_path(), autostart.installed_launcher()
+        SubprocessGSettings(), autostart.default_path(), autostart.installed_launcher(), log
     )
 
 

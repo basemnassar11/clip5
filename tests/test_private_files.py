@@ -109,14 +109,14 @@ def test_write_creates_a_private_file_in_a_private_directory(tmp_path: Path) -> 
     assert [item.name for item in path.parent.iterdir()] == ["doc.json"]
 
 
-def test_write_replaces_an_existing_file_and_accepts_bytes(tmp_path: Path) -> None:
+def test_write_replaces_an_existing_file_and_tightens_its_mode(tmp_path: Path) -> None:
     path = tmp_path / "doc.json"
     path.write_text("old", encoding="utf-8")
     path.chmod(0o644)
 
-    private_files.write_private_file(path, b"new")
+    private_files.write_private_file(path, "new")
 
-    assert path.read_bytes() == b"new"
+    assert path.read_text(encoding="utf-8") == "new"
     assert stat.S_IMODE(path.stat().st_mode) == 0o600
 
 

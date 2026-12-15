@@ -1,8 +1,9 @@
 """GTK-free HUD placement: monitors and events in, a move and a save decision out.
 
 The window translates GTK monitors into rectangles, feeds events, applies the
-move and runs the save timer. Everything else, including the single "did the
-position change?" check, lives here.
+move, runs the save timer and reports a successful save. Everything else,
+including whether this is the first placement and the single "does the position
+need saving?" check, lives here.
 """
 
 from __future__ import annotations
@@ -32,9 +33,9 @@ class Monitor:
 
 
 class Event(Enum):
-    FIRST_MAP = "first map"
-    SIZE_CHANGED = "size changed"  # includes Pill collapse and expand
-    MONITORS_CHANGED = "monitors changed"
+    # The window mapped, resized (including Pill collapse and expand) or the monitors changed.
+    # The first one with a real size places the HUD; later ones keep it on screen.
+    LAYOUT_CHANGED = "layout changed"
     MOVED = "moved"  # the user moved it and it settled
 
 
@@ -59,27 +60,23 @@ class HudPlacement:
         self._last_saved = remembered
         self._placed = False
 
-    @property
-    def placed(self) -> bool:
-        return self._placed
-
     def handle(
         self,
         event: Event,
         *,
-        monitors: Sequence[Monitor],
-        primary: int,
-        size: tuple[int, int],
+        monitors: Sequence[Monitor] = (),
+        primary: int = 0,
+        size: tuple[int, int] = (0, 0),
         position: tuple[int, int] | None = None,
     ) -> Outcome:
-        """React to ``event``; ``position`` is the window's current one (unused on first map)."""
+        """React to ``event``. ``MOVED`` needs only ``position``, the window's current one."""
         if event is Event.MOVED:
             return self._settled(position) if self._placed and position is not None else Outcome()
         if not monitors or size[0] <= 1 or size[1] <= 1:
             return Outcome()
-        if event is Event.FIRST_MAP:
-            return Outcome() if self._placed else self._first_map(monitors, primary, size)
-        if not self._placed or position is None:
+        if not self._placed:
+            return self._first_map(monitors, primary, size)
+        if position is None:
             return Outcome()
         target = self._clamped(position, monitors, primary, size)
         return Outcome(move_to=None if target == position else target)
@@ -99,10 +96,11 @@ class HudPlacement:
         return Outcome(move_to=_clamp(*corner, size, area))
 
     def _settled(self, position: tuple[int, int]) -> Outcome:
-        if position == self._last_saved:
-            return Outcome()
+        return Outcome() if position == self._last_saved else Outcome(save=True)
+
+    def saved(self, position: tuple[int, int]) -> None:
+        """Record that ``position`` reached disk; an unconfirmed save is asked for again."""
         self._last_saved = position
-        return Outcome(save=True)
 
     @staticmethod
     def _clamped(

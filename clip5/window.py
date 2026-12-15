@@ -26,7 +26,7 @@ from . import constants
 from .controller import ClipController
 from .hud import HudView
 from .models import HUDState
-from .placement import Event, HudPlacement, Monitor, Outcome, Rect
+from .placement import Event, HudPlacement, Monitor, Rect
 from .theme import ThemeController
 
 
@@ -43,7 +43,7 @@ class HudWindow(Gtk.Window):
         application: Gtk.Application | None = None,
         *,
         initial_position: tuple[int, int] | None = None,
-        on_position_changed: Callable[[int, int], None] | None = None,
+        on_position_changed: Callable[[int, int], bool] | None = None,
     ) -> None:
         super().__init__(
             title=constants.APP_NAME,
@@ -55,8 +55,7 @@ class HudWindow(Gtk.Window):
         self._on_position_changed = on_position_changed
         self._controller = controller
         self._collapsed = False
-        self._clamp_source: int | None = None
-        self._clamp_event = Event.SIZE_CHANGED
+        self._layout_source: int | None = None
         self._position_save_source: int | None = None
         self._display: Gdk.Display | None = None
         self._display_handlers: list[int] = []
@@ -112,7 +111,7 @@ class HudWindow(Gtk.Window):
             self._collapsed = state.collapsed
             self._resize_for_mode(state.collapsed)
         self._sync_visibility(state.visible)
-        self._schedule_clamp(Event.SIZE_CHANGED)
+        self._schedule_layout()
 
     def _sync_visibility(self, visible: bool) -> None:
         if visible == self.get_visible():
@@ -128,7 +127,7 @@ class HudWindow(Gtk.Window):
         self._view.apply_collapsed(self._collapsed)
         self._resize_for_mode(self._collapsed)
         self.present()
-        self._place_if_needed()
+        self._feed(Event.LAYOUT_CHANGED)
 
     def _resize_for_mode(self, collapsed: bool) -> None:
         if collapsed:
@@ -175,24 +174,21 @@ class HudWindow(Gtk.Window):
 
     def _on_monitor_added(self, _display: Gdk.Display, monitor: Gdk.Monitor) -> None:
         self._watch_monitor(monitor)
-        self._schedule_clamp(Event.MONITORS_CHANGED)
+        self._schedule_layout()
 
     def _on_monitor_removed(self, _display: Gdk.Display, monitor: Gdk.Monitor) -> None:
         self._unwatch_monitor(monitor)
-        self._schedule_clamp(Event.MONITORS_CHANGED)
+        self._schedule_layout()
 
     def _on_monitor_invalidated(self, _monitor: Gdk.Monitor) -> None:
-        self._schedule_clamp(Event.MONITORS_CHANGED)
+        self._schedule_layout()
 
     def _on_map_event(self, _window: Gdk.Window, _event: Gdk.Event) -> bool:
-        GLib.idle_add(self._place_if_needed)
+        self._schedule_layout()
         return False
 
     def _on_size_allocate(self, _widget: Gtk.Widget, _allocation: Gdk.Rectangle) -> None:
-        if self._placement.placed:
-            self._schedule_clamp(Event.SIZE_CHANGED)
-        else:
-            GLib.idle_add(self._place_if_needed)
+        self._schedule_layout()
 
     def _on_configure_event(self, _widget: Gtk.Widget, event: Gdk.EventConfigure) -> bool:
         self._current_position = (event.x, event.y)
@@ -205,10 +201,10 @@ class HudWindow(Gtk.Window):
         return True
 
     def _on_destroy(self, _widget: Gtk.Widget) -> None:
-        for source in (self._clamp_source, self._position_save_source):
+        for source in (self._layout_source, self._position_save_source):
             if source is not None:
                 GLib.source_remove(source)
-        self._clamp_source = None
+        self._layout_source = None
         self._position_save_source = None
         self._theme.stop()
         for monitor, handler in self._monitor_handlers:
@@ -220,23 +216,17 @@ class HudWindow(Gtk.Window):
             self._display_handlers = []
         self._display = None
 
-    def _schedule_clamp(self, event: Event) -> None:
-        self._clamp_event = event
-        if self._clamp_source is not None:
+    def _schedule_layout(self) -> None:
+        if self._layout_source is not None:
             return
-        self._clamp_source = GLib.idle_add(self._clamp_on_screen)
+        self._layout_source = GLib.idle_add(self._apply_layout)
 
-    def _clamp_on_screen(self) -> bool:
-        self._clamp_source = None
-        self._feed(self._clamp_event)
+    def _apply_layout(self) -> bool:
+        self._layout_source = None
+        self._feed(Event.LAYOUT_CHANGED)
         return GLib.SOURCE_REMOVE
 
-    def _place_if_needed(self) -> bool:
-        if not self._placement.placed and self._feed(Event.FIRST_MAP).move_to is not None:
-            self._schedule_position_save()
-        return GLib.SOURCE_REMOVE
-
-    def _feed(self, event: Event) -> Outcome:
+    def _feed(self, event: Event) -> None:
         """Give the placement the current monitors and window, and apply its move."""
         monitors, primary = self._monitors()
         outcome = self._placement.handle(
@@ -248,11 +238,10 @@ class HudWindow(Gtk.Window):
         )
         if outcome.move_to is not None:
             self._move_to(*outcome.move_to)
-        return outcome
+            self._schedule_position_save()
 
-    @staticmethod
-    def _monitors() -> tuple[list[Monitor], int]:
-        display = Gdk.Display.get_default()
+    def _monitors(self) -> tuple[list[Monitor], int]:
+        display = self._display
         if display is None:
             return [], 0
         found = [display.get_monitor(index) for index in range(display.get_n_monitors())]
@@ -288,8 +277,10 @@ class HudWindow(Gtk.Window):
         if self._on_position_changed is None:
             return GLib.SOURCE_REMOVE
         position = self._known_position()
-        if self._feed(Event.MOVED).save:
+        if self._placement.handle(Event.MOVED, position=position).save and (
             self._on_position_changed(*position)
+        ):
+            self._placement.saved(position)
         return GLib.SOURCE_REMOVE
 
     def _begin_move_drag(self, x_root: float, y_root: float, time: int) -> bool:
