@@ -84,6 +84,7 @@ class HudWindow(Gtk.Window):
             on_unpin=on_unpin,
             on_delete=on_delete,
             on_clear_all=on_clear_all,
+            on_collapsed_changed=self._on_collapsed_changed,
         )
         self._theme = ThemeController(self)
         self._configure_window()
@@ -129,8 +130,23 @@ class HudWindow(Gtk.Window):
     def show_hud(self) -> None:
         """Show the HUD and place it at the saved or default position."""
         self.show_all()
+        self._view.apply_collapsed()
+        self._resize_for_mode(self._view.is_collapsed)
         self.present()
         self._place_if_needed()
+
+    def _on_collapsed_changed(self, collapsed: bool) -> None:
+        self._resize_for_mode(collapsed)
+        self._schedule_clamp()
+
+    def _resize_for_mode(self, collapsed: bool) -> None:
+        if collapsed:
+            self.set_default_size(constants.PILL_WIDTH, constants.PILL_HEIGHT)
+            self.resize(constants.PILL_WIDTH, constants.PILL_HEIGHT)
+            return
+        self.set_default_size(constants.HUD_WIDTH, -1)
+        _minimum, natural = self._view.get_preferred_height()
+        self.resize(constants.HUD_WIDTH, max(1, natural))
 
     def flush_position(self) -> None:
         """Persist the current position immediately, cancelling the debounce."""
@@ -321,16 +337,9 @@ class HudWindow(Gtk.Window):
                 return monitor
         return display.get_primary_monitor() or display.get_monitor(0)
 
-    def _begin_move_drag(self, event: object) -> bool:
-        if getattr(event, "button", 0) != 1:
-            return False
+    def _begin_move_drag(self, x_root: float, y_root: float, time: int) -> bool:
         window = self.get_window()
         if window is None:
             return False
-        window.begin_move_drag(
-            1,
-            int(getattr(event, "x_root", 0)),
-            int(getattr(event, "y_root", 0)),
-            int(getattr(event, "time", 0)),
-        )
+        window.begin_move_drag(1, int(x_root), int(y_root), int(time))
         return True

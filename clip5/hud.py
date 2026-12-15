@@ -5,6 +5,11 @@ lines, expose the full text as a tooltip, and copy their Entry back on a left
 click. The Pin/Unpin and delete controls are separate buttons, so they never
 trigger the card's Copy-back, and Clear All sits in the HUD footer beside the
 temporary Pin Limit notice.
+
+The header's collapse control swaps the expanded HUD for the Pill, a compact
+draggable handle that shows the Entry count and the Pause state. A Pill click
+expands the HUD; pointer movement beyond a small threshold moves the window
+instead, so a click can never drag it and a drag can never expand it.
 """
 
 from __future__ import annotations
@@ -27,8 +32,12 @@ PAUSE_TOOLTIP = "Stop capturing new clipboard text"
 RESUME_TOOLTIP = "Resume capturing clipboard text"
 PIN_LIMIT_NOTICE = "Pin limit reached"
 NOTICE_MILLISECONDS = max(1, round(constants.CONFIRMATION_SECONDS * 1000))
+COLLAPSE_TOOLTIP = "Collapse to the pill"
+PILL_TOOLTIP = "Click to expand; drag to move"
+PILL_GLYPH = "📋"
 
 Action = Callable[[str], bool]
+DragStart = Callable[[float, float, int], bool]
 
 
 def entry_count_label(count: int) -> str:
@@ -44,6 +53,10 @@ def _ignore_action(_text: str) -> bool:
 
 
 def _ignore_clear_all() -> None:
+    return None
+
+
+def _ignore_collapsed(_collapsed: bool) -> None:
     return None
 
 
@@ -190,6 +203,112 @@ class EntryCard(Gtk.EventBox):
         return False
 
 
+class PillView(Gtk.EventBox):
+    """The collapsed HUD: a compact handle with the Entry count and Pause dot."""
+
+    def __init__(
+        self,
+        *,
+        on_expand: Callable[[], None],
+        on_drag_start: DragStart | None = None,
+    ) -> None:
+        super().__init__()
+        self._on_expand = on_expand
+        self._on_drag_start = on_drag_start
+        self._press_root: tuple[float, float] | None = None
+        self._press_time = 0
+        self._dragging = False
+        self._count = 0
+        self._paused = False
+
+        self.get_style_context().add_class("clip5-pill")
+        self.set_size_request(constants.PILL_WIDTH, constants.PILL_HEIGHT)
+        self.set_tooltip_text(PILL_TOOLTIP)
+        self.add_events(
+            Gdk.EventMask.BUTTON_PRESS_MASK
+            | Gdk.EventMask.BUTTON_RELEASE_MASK
+            | Gdk.EventMask.BUTTON1_MOTION_MASK
+        )
+
+        row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
+        row.set_halign(Gtk.Align.CENTER)
+        row.set_valign(Gtk.Align.CENTER)
+        glyph = Gtk.Label(label=PILL_GLYPH)
+        glyph.get_style_context().add_class("clip5-pill-glyph")
+        self._count_label = Gtk.Label(label="0")
+        self._count_label.get_style_context().add_class("clip5-pill-count")
+        self._pause_dot = Gtk.Label(label="●")
+        self._pause_dot.set_no_show_all(True)
+        self._pause_dot.get_style_context().add_class("clip5-pill-paused")
+        self._pause_dot.get_accessible().set_name("Recording paused")
+        row.pack_start(glyph, False, False, 0)
+        row.pack_start(self._count_label, False, False, 0)
+        row.pack_start(self._pause_dot, False, False, 0)
+        self.add(row)
+
+        self.connect("button-press-event", self._on_button_press)
+        self.connect("motion-notify-event", self._on_motion)
+        self.connect("button-release-event", self._on_button_release)
+        self._update_accessible_name()
+
+    def render(self, state: HUDState) -> None:
+        """Show the current Entry count and Pause state inside the Pill."""
+        count = str(state.count)
+        if count != self._count_label.get_text():
+            self._count_label.set_text(count)
+        self._count = state.count
+        if state.paused != self._paused:
+            self._paused = state.paused
+            self._pause_dot.set_visible(state.paused)
+        self._update_accessible_name()
+
+    def _update_accessible_name(self) -> None:
+        parts = [f"{constants.APP_NAME}, {entry_count_label(self._count)}"]
+        if self._paused:
+            parts.append("recording paused")
+        parts.append("click to expand, drag to move")
+        self.get_accessible().set_name(", ".join(parts))
+
+    def _on_button_press(self, _widget: Gtk.Widget, event: object) -> bool:
+        if getattr(event, "button", 0) != 1:
+            return False
+        self._press_root = (float(getattr(event, "x_root", 0)), float(getattr(event, "y_root", 0)))
+        self._press_time = int(getattr(event, "time", 0))
+        self._dragging = False
+        return True
+
+    def _on_motion(self, _widget: Gtk.Widget, event: object) -> bool:
+        if self._press_root is None:
+            return False
+        state = getattr(event, "state", 0)
+        if not int(state) & int(Gdk.ModifierType.BUTTON1_MASK):
+            self._press_root = None
+            self._dragging = False
+            return False
+        if self._dragging or self._on_drag_start is None:
+            return False
+        x_root = float(getattr(event, "x_root", 0))
+        y_root = float(getattr(event, "y_root", 0))
+        dx = x_root - self._press_root[0]
+        dy = y_root - self._press_root[1]
+        threshold = constants.PILL_DRAG_THRESHOLD
+        if dx * dx + dy * dy < threshold * threshold:
+            return False
+        self._dragging = True
+        return self._on_drag_start(x_root, y_root, self._press_time)
+
+    def _on_button_release(self, _widget: Gtk.Widget, event: object) -> bool:
+        if getattr(event, "button", 0) != 1:
+            return False
+        pressed = self._press_root is not None
+        dragging = self._dragging
+        self._press_root = None
+        self._dragging = False
+        if pressed and not dragging:
+            self._on_expand()
+        return True
+
+
 class HudView(Gtk.Box):
     """The HUD body rendered from a HUDState snapshot."""
 
@@ -197,29 +316,34 @@ class HudView(Gtk.Box):
         self,
         on_copy_back: Callable[[str], None],
         *,
-        on_drag_start: Callable[[object], bool] | None = None,
+        on_drag_start: DragStart | None = None,
         on_toggle_pause: Callable[[], None] | None = None,
         on_pin: Action | None = None,
         on_unpin: Action | None = None,
         on_delete: Action | None = None,
         on_clear_all: Callable[[], None] | None = None,
+        on_collapsed_changed: Callable[[bool], None] | None = None,
     ) -> None:
-        super().__init__(orientation=Gtk.Orientation.VERTICAL, spacing=10)
-        self.set_border_width(14)
+        super().__init__(orientation=Gtk.Orientation.VERTICAL, spacing=0)
         self._on_copy_back = on_copy_back
         self._on_toggle_pause = (
             on_toggle_pause if on_toggle_pause is not None else _ignore_toggle_pause
         )
         self._paused = False
+        self._collapsed = False
         self._on_pin = on_pin if on_pin is not None else _ignore_action
         self._on_unpin = on_unpin if on_unpin is not None else _ignore_action
         self._on_delete = on_delete if on_delete is not None else _ignore_action
         self._on_clear_all = (
             on_clear_all if on_clear_all is not None else _ignore_clear_all
         )
+        self._on_collapsed_changed = (
+            on_collapsed_changed if on_collapsed_changed is not None else _ignore_collapsed
+        )
         self._notice_source: int | None = None
         self._pause_indicator = self._build_pause_indicator()
         self._pause_button = self._build_pause_button()
+        self._collapse_button = self._build_collapse_button()
 
         self._count = Gtk.Label(label=entry_count_label(0), xalign=1.0)
         self._count.set_hexpand(True)
@@ -231,16 +355,56 @@ class HudView(Gtk.Box):
         self._notice = self._build_notice()
         self._clear_button = self._build_clear_button()
 
-        self.pack_start(self._build_header(self._count, on_drag_start), False, False, 0)
-        self.pack_start(Gtk.Separator(orientation=Gtk.Orientation.HORIZONTAL), False, False, 0)
-        self.pack_start(self._pins_label, False, False, 0)
-        self.pack_start(self._pins_box, False, False, 0)
-        self.pack_start(self._recents_label, False, False, 0)
-        self.pack_start(self._recents_box, False, False, 0)
-        self.pack_start(self._empty, False, False, 0)
-        self.pack_start(Gtk.Separator(orientation=Gtk.Orientation.HORIZONTAL), False, False, 0)
-        self.pack_start(self._build_footer(), False, False, 0)
+        self._body = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10)
+        self._body.set_border_width(14)
+        self._body.pack_start(self._build_header(self._count, on_drag_start), False, False, 0)
+        self._body.pack_start(
+            Gtk.Separator(orientation=Gtk.Orientation.HORIZONTAL),
+            False,
+            False,
+            0,
+        )
+        self._body.pack_start(self._pins_label, False, False, 0)
+        self._body.pack_start(self._pins_box, False, False, 0)
+        self._body.pack_start(self._recents_label, False, False, 0)
+        self._body.pack_start(self._recents_box, False, False, 0)
+        self._body.pack_start(self._empty, False, False, 0)
+        self._body.pack_start(
+            Gtk.Separator(orientation=Gtk.Orientation.HORIZONTAL),
+            False,
+            False,
+            0,
+        )
+        self._body.pack_start(self._build_footer(), False, False, 0)
+
+        self._pill = PillView(on_expand=self.expand, on_drag_start=on_drag_start)
+        self._pill.set_no_show_all(True)
+        self.pack_start(self._body, True, True, 0)
+        self.pack_start(self._pill, False, False, 0)
         self._empty.show()
+
+    @property
+    def is_collapsed(self) -> bool:
+        return self._collapsed
+
+    def collapse(self) -> None:
+        self.set_collapsed(True)
+
+    def expand(self) -> None:
+        self.set_collapsed(False)
+
+    def set_collapsed(self, collapsed: bool) -> None:
+        """Swap the expanded HUD for the Pill, or restore it."""
+        if collapsed == self._collapsed:
+            return
+        self._collapsed = collapsed
+        self.apply_collapsed()
+        self._on_collapsed_changed(collapsed)
+
+    def apply_collapsed(self) -> None:
+        """Show the Pill or the expanded HUD without notifying the window."""
+        self._body.set_visible(not self._collapsed)
+        self._pill.set_visible(self._collapsed)
 
     def _build_pause_indicator(self) -> Gtk.Label:
         indicator = Gtk.Label(label="PAUSED")
@@ -263,10 +427,22 @@ class HudView(Gtk.Box):
     def _on_pause_clicked(self, _button: Gtk.Button) -> None:
         self._on_toggle_pause()
 
+    def _build_collapse_button(self) -> Gtk.Button:
+        button = Gtk.Button(label="▾")
+        button.set_relief(Gtk.ReliefStyle.NONE)
+        button.set_valign(Gtk.Align.CENTER)
+        button.set_tooltip_text(COLLAPSE_TOOLTIP)
+        button.get_accessible().set_name("Collapse the HUD to the pill")
+        context = button.get_style_context()
+        context.add_class("clip5-action")
+        context.add_class("clip5-collapse")
+        button.connect("clicked", lambda _button: defer(self.collapse))
+        return button
+
     def _build_header(
         self,
         count: Gtk.Label,
-        on_drag_start: Callable[[object], bool] | None,
+        on_drag_start: DragStart | None,
     ) -> Gtk.EventBox:
         header = Gtk.EventBox()
         header.set_visible_window(False)
@@ -279,6 +455,7 @@ class HudView(Gtk.Box):
         row.pack_start(count, False, False, 0)
         row.pack_start(self._pause_indicator, False, False, 0)
         row.pack_end(self._pause_button, False, False, 0)
+        row.pack_end(self._collapse_button, False, False, 0)
         header.add(row)
         if on_drag_start is not None:
             header.connect("button-press-event", self._on_header_button_press, on_drag_start)
@@ -296,9 +473,15 @@ class HudView(Gtk.Box):
     def _on_header_button_press(
         _widget: Gtk.Widget,
         event: object,
-        on_drag_start: Callable[[object], bool],
+        on_drag_start: DragStart,
     ) -> bool:
-        return on_drag_start(event)
+        if getattr(event, "button", 0) != 1:
+            return False
+        return on_drag_start(
+            float(getattr(event, "x_root", 0)),
+            float(getattr(event, "y_root", 0)),
+            int(getattr(event, "time", 0)),
+        )
 
     def _build_empty_state(self) -> Gtk.Label:
         empty = Gtk.Label(
@@ -352,6 +535,7 @@ class HudView(Gtk.Box):
         )
         self._empty.set_visible(state.count == 0)
         self._clear_button.set_sensitive(state.count > 0)
+        self._pill.render(state)
 
 
     def _render_pause(self, paused: bool) -> None:
