@@ -135,7 +135,8 @@ class HudWindow(Gtk.Window):
             self.resize(constants.PILL_WIDTH, constants.PILL_HEIGHT)
             return
         self.set_default_size(constants.HUD_WIDTH, -1)
-        _minimum, natural = self._view.get_preferred_height()
+        # Entry labels wrap, so only a height for the real width is honest.
+        _minimum, natural = self._view.get_preferred_height_for_width(constants.HUD_WIDTH)
         self.resize(constants.HUD_WIDTH, max(1, natural))
 
     def flush_position(self) -> None:

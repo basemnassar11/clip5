@@ -3,8 +3,8 @@
 set -euo pipefail
 
 MAX_TOKENS=5000
-# Not agent-authored: lockfiles, codegen, vendored skills.
-SKIP_RE='(^|/)([^/]*[.-]lock\.json|[^/]*\.lock|go\.sum)$|(^|/)\.agents/|(^|/)\.claude/skills/|\.min\.(js|css)$|_pb2(_grpc)?\.pyi?$|\.generated\.|(^|/)(generated|__generated__|gen)/'
+# Not agent-authored: lockfiles, codegen, vendored skills, the generated design sidecar.
+SKIP_RE='(^|/)([^/]*[.-]lock\.json|[^/]*\.lock|go\.sum)$|(^|/)\.agents/|(^|/)\.claude/skills/|\.min\.(js|css)$|_pb2(_grpc)?\.pyi?$|\.generated\.|(^|/)(generated|__generated__|gen)/|(^|/)\.impeccable/design\.json$'
 
 over=()
 while IFS=$'\t' read -r added _ file; do

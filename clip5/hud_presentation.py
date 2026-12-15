@@ -7,12 +7,16 @@ is not known here: the controller reports it as ``HUDState.pin_limit_reached``.
 
 from __future__ import annotations
 
+import textwrap
 from dataclasses import dataclass, field
 
 from . import constants
 from .models import Entry, HUDState
 
 PAUSE_TOOLTIP = "Stop capturing new clipboard text"
+PREVIEW_MAX_CHARS = 400  # the row shows ~70; shaping all 64 KB of an Entry is wasted work
+LINE_SEPARATOR = "\u2028"
+ROW_LINE_CHARS = 36  # the Entry label's width in characters
 RESUME_TOOLTIP = "Resume capturing clipboard text"
 
 
@@ -44,6 +48,28 @@ class HudPresentation:
     pill_name: str
     notice: str | None
     collapsed: bool
+
+
+def entry_preview(text: str) -> str:
+    """The text a two-line row shows: blank edges dropped, tabs expanded, one paragraph.
+
+    Pango caps lines per paragraph, so every newline would start a fresh pair
+    of lines. U+2028 breaks the line but keeps one paragraph, so the row's cap
+    holds and the Entry keeps its line structure.
+    """
+    lines = textwrap.dedent(text[: PREVIEW_MAX_CHARS * 2].expandtabs(4)).splitlines()
+    while lines and not lines[0].strip():
+        lines.pop(0)
+    while lines and not lines[-1].strip():
+        lines.pop()
+    # A separator on the ellipsized line draws as a taller fallback ↵, so a
+    # first line that wraps travels alone.
+    # ponytail: counts characters, not pixels; with Large Text a near-full first line may still show ↵.
+    keep = 1 if len(lines[0]) > ROW_LINE_CHARS else 2 if lines else 0
+    shown = [line.rstrip() for line in lines[:keep]]
+    if len(lines) > keep:
+        shown[-1] += " …"
+    return LINE_SEPARATOR.join(shown)[:PREVIEW_MAX_CHARS]
 
 
 def entry_count_label(count: int) -> str:

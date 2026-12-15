@@ -167,3 +167,14 @@ def test_default_state_matches_the_controller_starting_state(
     harness = make_controller()
     assert HUDState().visible is False
     assert harness.controller.snapshot().visible is HUDState().visible
+
+
+def test_entry_preview_keeps_a_multiline_entry_to_one_paragraph() -> None:
+    from clip5.hud_presentation import LINE_SEPARATOR, PREVIEW_MAX_CHARS, entry_preview
+
+    assert entry_preview("\n\n\n    def main():\n        return 0\n\n") == f"def main():{LINE_SEPARATOR}    return 0"
+    assert entry_preview("a\r\nb\tc") == f"a{LINE_SEPARATOR}b   c"
+    assert entry_preview("one\ntwo\nthree") == f"one{LINE_SEPARATOR}two …"
+    assert entry_preview("w" * 50 + "\nsecond") == "w" * 50 + " …"
+    assert len(entry_preview("x " * 40_000)) == PREVIEW_MAX_CHARS
+    assert entry_preview("x") == "x"
