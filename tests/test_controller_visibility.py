@@ -185,3 +185,34 @@ def test_events_are_only_emitted_for_decisions_that_skipped_a_capture(
     harness.controller.resume()
 
     assert events == []
+
+
+def test_a_fresh_controller_starts_expanded(
+    make_controller: Callable[..., ControllerHarness],
+) -> None:
+    assert make_controller().controller.snapshot().collapsed is False
+
+
+def test_collapse_and_expand_notify_subscribers(
+    make_controller: Callable[..., ControllerHarness],
+) -> None:
+    harness = make_controller()
+    harness.states.clear()
+
+    harness.controller.collapse()
+    harness.controller.expand()
+
+    assert [state.collapsed for state in harness.states] == [True, False]
+
+
+def test_hiding_and_showing_a_pill_brings_back_the_pill(
+    make_controller: Callable[..., ControllerHarness],
+) -> None:
+    harness = make_controller()
+    harness.controller.show()
+
+    harness.controller.collapse()
+    harness.controller.hide()
+    harness.controller.show()
+
+    assert harness.controller.snapshot().collapsed is True

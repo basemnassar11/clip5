@@ -57,6 +57,7 @@ class ClipController:
         self._copied_text: str | None = None
         self._copy_error = False
         self._visible = False
+        self._collapsed = False
         self._paused = False
         self._started = False
         self._confirmation_serial = 0
@@ -127,6 +128,20 @@ class ClipController:
         else:
             self.show()
 
+    def collapse(self) -> None:
+        """Swap the HUD for the Pill; the choice lasts for the session."""
+        self._set_collapsed(True)
+
+    def expand(self) -> None:
+        """Swap the Pill for the expanded HUD."""
+        self._set_collapsed(False)
+
+    def _set_collapsed(self, collapsed: bool) -> None:
+        if collapsed == self._collapsed:
+            return
+        self._collapsed = collapsed
+        self._notify()
+
     def on_clipboard_text(self, payload: object) -> None:
         outcome = self._capture.decide(payload, paused=self._paused)
         if outcome.kind == "skipped":
@@ -195,6 +210,7 @@ class ClipController:
             copy_error=self._copy_error,
             visible=self._visible,
             pins_full=self._engine.pins_full,
+            collapsed=self._collapsed,
         )
 
     def subscribe(self, listener: Callable[[HUDState], None]) -> Callable[[], None]:

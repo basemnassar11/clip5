@@ -46,6 +46,7 @@ class HudPresentation:
     pill_count: str
     pill_name: str
     notice: str | None
+    collapsed: bool
 
 
 def entry_count_label(count: int) -> str:
@@ -71,6 +72,7 @@ def present(state: HUDState) -> HudPresentation:
         pill_count=str(state.count),
         pill_name=", ".join(pill_parts),
         notice=COPY_FAILED_NOTICE if state.copy_error else None,
+        collapsed=state.collapsed,
     )
 
 

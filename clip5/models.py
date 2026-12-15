@@ -33,6 +33,7 @@ class HUDState:
     copy_error: bool = False
     visible: bool = True
     pins_full: bool = False
+    collapsed: bool = False
 
     @property
     def count(self) -> int:
