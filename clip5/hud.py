@@ -11,10 +11,11 @@ from collections.abc import Callable
 
 import gi
 
+gi.require_version("Gdk", "3.0")
 gi.require_version("Pango", "1.0")
 gi.require_version("Gtk", "3.0")
 
-from gi.repository import Gtk, Pango
+from gi.repository import Gdk, Gtk, Pango
 
 from . import constants
 from .models import Entry, HUDState
@@ -39,6 +40,7 @@ class EntryCard(Gtk.EventBox):
         self._text = entry.text
         self._on_copy_back = on_copy_back
         self.get_style_context().add_class("clip5-card")
+        self.add_events(Gdk.EventMask.BUTTON_PRESS_MASK | Gdk.EventMask.BUTTON_RELEASE_MASK)
         self.set_tooltip_text(entry.text[: constants.TOOLTIP_MAX_CHARS])
         self.get_accessible().set_name(f"Copy {entry.text[:80]} to the clipboard")
 
@@ -91,7 +93,11 @@ class EntryCard(Gtk.EventBox):
 class HudView(Gtk.Box):
     """The HUD body rendered from a HUDState snapshot."""
 
-    def __init__(self, on_copy_back: Callable[[str], None]) -> None:
+    def __init__(
+        self,
+        on_copy_back: Callable[[str], None],
+        on_drag_start: Callable[[object], bool] | None = None,
+    ) -> None:
         super().__init__(orientation=Gtk.Orientation.VERTICAL, spacing=10)
         self.set_border_width(14)
         self._on_copy_back = on_copy_back
@@ -101,19 +107,38 @@ class HudView(Gtk.Box):
         self._empty = self._build_empty_state()
         self._cards = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
         self._cards.set_no_show_all(True)
-        self.pack_start(self._build_header(self._count), False, False, 0)
+        self.pack_start(self._build_header(self._count, on_drag_start), False, False, 0)
         self.pack_start(Gtk.Separator(orientation=Gtk.Orientation.HORIZONTAL), False, False, 0)
         self.pack_start(self._empty, False, False, 0)
         self.pack_start(self._cards, False, False, 0)
         self._empty.show()
 
-    def _build_header(self, count: Gtk.Label) -> Gtk.Box:
-        header = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+    def _build_header(
+        self,
+        count: Gtk.Label,
+        on_drag_start: Callable[[object], bool] | None,
+    ) -> Gtk.EventBox:
+        header = Gtk.EventBox()
+        header.set_visible_window(False)
+        header.add_events(Gdk.EventMask.BUTTON_PRESS_MASK)
+        header.get_style_context().add_class("clip5-header")
+        row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
         title = Gtk.Label(label=constants.APP_NAME, xalign=0.0)
         title.get_style_context().add_class("clip5-title")
-        header.pack_start(title, False, False, 0)
-        header.pack_start(count, False, False, 0)
+        row.pack_start(title, False, False, 0)
+        row.pack_start(count, False, False, 0)
+        header.add(row)
+        if on_drag_start is not None:
+            header.connect("button-press-event", self._on_header_button_press, on_drag_start)
         return header
+
+    @staticmethod
+    def _on_header_button_press(
+        _widget: Gtk.Widget,
+        event: object,
+        on_drag_start: Callable[[object], bool],
+    ) -> bool:
+        return on_drag_start(event)
 
     def _build_empty_state(self) -> Gtk.Label:
         empty = Gtk.Label(
