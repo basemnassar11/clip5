@@ -1,0 +1,219 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-15T10:39:08.108008+00:00",
+  "title": "Design System: Clip5",
+  "extensions": {
+    "colorMeta": {
+      "pin-steel-dark": {
+        "role": "primary",
+        "displayName": "Pin Steel",
+        "canonical": "#4a7fa8",
+        "tonalRamp": [
+          "#14222d",
+          "#1f3446",
+          "#2b4860",
+          "#3a6283",
+          "#4a7fa8",
+          "#7fa7c7",
+          "#b3cde1",
+          "#e8f1f8"
+        ]
+      },
+      "pause-amber-dark": {
+        "role": "secondary",
+        "displayName": "Pause Amber",
+        "canonical": "#f5c451",
+        "tonalRamp": [
+          "#2e2208",
+          "#4a3a10",
+          "#7a5200",
+          "#a87a12",
+          "#d9a332",
+          "#f5c451",
+          "#f8dc94",
+          "#fbe9bd"
+        ]
+      },
+      "copied-green-dark": {
+        "role": "tertiary",
+        "displayName": "Copied Green",
+        "canonical": "#8ed18e",
+        "tonalRamp": [
+          "#0f2a16",
+          "#154d24",
+          "#1a7f37",
+          "#3d9a52",
+          "#62b46d",
+          "#8ed18e",
+          "#bfe5bf",
+          "#e9f6e9"
+        ]
+      },
+      "delete-red-dark": {
+        "role": "tertiary",
+        "displayName": "Delete Red",
+        "canonical": "#ff8a8a",
+        "tonalRamp": [
+          "#2e0f0c",
+          "#5a1c16",
+          "#8a2a20",
+          "#c0392b",
+          "#e0605a",
+          "#ff8a8a",
+          "#ffbcbc",
+          "#ffeaea"
+        ]
+      },
+      "surface-dark": {
+        "role": "neutral",
+        "displayName": "Graphite Surface",
+        "canonical": "#1c1c1f",
+        "tonalRamp": [
+          "#1c1c1f",
+          "#242428",
+          "#2e2e34",
+          "#34343a",
+          "#4b4b55",
+          "#8d8d99",
+          "#dedee4",
+          "#f7f7f9"
+        ]
+      },
+      "surface-light": {
+        "role": "neutral",
+        "displayName": "Paper Surface",
+        "canonical": "#f7f7f9"
+      }
+    },
+    "typographyMeta": {
+      "title": {
+        "displayName": "Title",
+        "purpose": "The Clip5 wordmark in the header."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "Entry count and empty-state copy."
+      },
+      "entry": {
+        "displayName": "Entry",
+        "purpose": "Monospace card text, 2-line clamp."
+      },
+      "control": {
+        "displayName": "Control",
+        "purpose": "Buttons, Copied!, Notices."
+      },
+      "section": {
+        "displayName": "Section",
+        "purpose": "Pins / Recents labels."
+      },
+      "badge": {
+        "displayName": "Badge",
+        "purpose": "PIN and PAUSED."
+      }
+    },
+    "shadows": [],
+    "motion": [],
+    "breakpoints": []
+  },
+  "components": [
+    {
+      "name": "Entry Card",
+      "kind": "card",
+      "refersTo": "entry-card",
+      "description": "Click-anywhere Entry slip; click copies, Copied! shows inline.",
+      "html": "<div class=\"ds-card\" tabindex=\"0\"><span class=\"ds-card-text\">git log --oneline -n 20</span><span class=\"ds-copied\">Copied!</span><button class=\"ds-action\">Pin</button><button class=\"ds-action ds-delete\">×</button></div>",
+      "css": ".ds-card{font-family: system-ui, sans-serif;display:flex;align-items:center;gap:6px;width:350px;background:#242428;border:1px solid #34343a;border-radius:4px;padding:7px 9px;color:#f2f2f5;cursor:pointer}.ds-card:hover{background:#2e2e34;border-color:#4b4b55}.ds-card:focus-visible{outline:2px solid #4a7fa8;outline-offset:1px}.ds-card-text{flex:1;font-family:monospace;font-size:12px}.ds-copied{color:#8ed18e;font-size:11px;font-weight:700}.ds-action{background:transparent;border:none;color:#9a9aa6;font-size:11px;font-weight:600;padding:1px 5px;border-radius:3px;cursor:pointer}.ds-action:hover{background:#3a3a42;color:#fff}.ds-action:active{background:#4b4b55}.ds-delete:hover{color:#ff8a8a}"
+    },
+    {
+      "name": "Pin Card",
+      "kind": "card",
+      "refersTo": "pin-card",
+      "description": "Entry card for a Pin: steel fill, steel border, PIN badge.",
+      "html": "<div class=\"ds-pin\" tabindex=\"0\"><span class=\"ds-pin-text\">kubectl get pods -A</span><span class=\"ds-badge\">PIN</span><button class=\"ds-action\">Unpin</button></div>",
+      "css": ".ds-pin{font-family: system-ui, sans-serif;display:flex;align-items:center;gap:6px;width:350px;background:#22303a;border:1px solid #4a7fa8;border-radius:4px;padding:7px 9px;color:#f2f2f5;cursor:pointer}.ds-pin:hover{background:#283a46;border-color:#5f9ac5}.ds-pin:focus-visible{outline:2px solid #7fb3d5;outline-offset:1px}.ds-pin-text{flex:1;font-family:monospace;font-size:12px}.ds-badge{color:#7fb3d5;font-size:9px;font-weight:700}.ds-action{background:transparent;border:none;color:#9a9aa6;font-size:11px;font-weight:600;padding:1px 5px;border-radius:3px;cursor:pointer}.ds-action:hover{background:#3a3a42;color:#fff}"
+    },
+    {
+      "name": "Pause Button",
+      "kind": "button",
+      "refersTo": "pause-button",
+      "description": "The only bordered button; toggles Pause/Resume.",
+      "html": "<button class=\"ds-pause\">Pause</button>",
+      "css": ".ds-pause{font-family: system-ui, sans-serif;background:#2e2e34;border:1px solid #4b4b55;border-radius:4px;color:#f2f2f5;font-size:11px;font-weight:600;padding:1px 8px;cursor:pointer}.ds-pause:hover{background:#3a3a42;border-color:#5f5f6b}.ds-pause:focus-visible{outline:2px solid #4a7fa8;outline-offset:1px}.ds-pause:active{background:#4b4b55}"
+    },
+    {
+      "name": "Action Button",
+      "kind": "button",
+      "refersTo": "action-button",
+      "description": "Quiet borderless inline control: Pin, ×, collapse, Clear All.",
+      "html": "<button class=\"ds-act\">Clear All</button>",
+      "css": ".ds-act{font-family: system-ui, sans-serif;background:transparent;border:none;color:#9a9aa6;font-size:11px;font-weight:600;padding:1px 5px;border-radius:3px;cursor:pointer}.ds-act:hover{background:#3a3a42;color:#fff}.ds-act:focus-visible{outline:2px solid #4a7fa8}.ds-act:active{background:#4b4b55}"
+    },
+    {
+      "name": "Paused Indicator",
+      "kind": "chip",
+      "refersTo": "paused-indicator",
+      "description": "Amber PAUSED chip in the header while recording is paused.",
+      "html": "<span class=\"ds-paused\">PAUSED</span>",
+      "css": ".ds-paused{font-family: system-ui, sans-serif;background:#4a3a10;color:#f5c451;border-radius:3px;font-size:9px;font-weight:700;padding:1px 6px}"
+    },
+    {
+      "name": "Header",
+      "kind": "nav",
+      "refersTo": "surface",
+      "description": "Title, count, PAUSED chip, collapse and Pause; the row drags the HUD.",
+      "html": "<div class=\"ds-head\"><b class=\"ds-title\">Clip5</b><span class=\"ds-count\">7 entries</span><span class=\"ds-sp\"></span><button class=\"ds-act\">▾</button><button class=\"ds-pause\">Pause</button></div>",
+      "css": ".ds-head{font-family: system-ui, sans-serif;display:flex;align-items:center;gap:8px;width:350px;padding:14px;background:#1c1c1f;border:1px solid #34343a;border-radius:14px;color:#f2f2f5}.ds-title{font-size:13px;font-weight:700;color:#fff}.ds-count{font-size:12px;color:#a0a0a8}.ds-sp{flex:1}.ds-act{background:transparent;border:none;color:#9a9aa6;font-size:10px;padding:1px 5px;border-radius:3px;cursor:pointer}.ds-act:hover{background:#3a3a42;color:#fff}.ds-pause{background:#2e2e34;border:1px solid #4b4b55;border-radius:4px;color:#f2f2f5;font-size:11px;font-weight:600;padding:1px 8px;cursor:pointer}.ds-pause:hover{background:#3a3a42}.ds-pause:focus-visible,.ds-act:focus-visible{outline:2px solid #4a7fa8}"
+    },
+    {
+      "name": "Pill",
+      "kind": "custom",
+      "refersTo": "pill",
+      "description": "Collapsed HUD: glyph, monospace count, amber dot when paused. Click expands, drag moves.",
+      "html": "<div class=\"ds-pill\" tabindex=\"0\"><span class=\"ds-glyph\">▤</span><b class=\"ds-pc\">7</b><span class=\"ds-dot\">●</span></div>",
+      "css": ".ds-pill{font-family: system-ui, sans-serif;display:flex;align-items:center;justify-content:center;gap:6px;width:96px;height:34px;box-sizing:border-box;background:#242428;border:1px solid #34343a;border-radius:6px;cursor:grab}.ds-pill:hover{background:#2e2e34;border-color:#5f5f6b}.ds-pill:focus-visible{outline:2px solid #4a7fa8}.ds-glyph{color:#c9c9d1;font-size:13px}.ds-pc{color:#f2f2f5;font-family:monospace;font-size:12px}.ds-dot{color:#f5c451;font-size:10px}"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Instrument Panel",
+    "overview": "Clip5 is a gauge mounted at the edge of the desktop. You read it at a glance and touch it once, and it never asks to be looked at. Most of the panel is neutral graphite (or paper gray in light mode), and color is a signal, not decoration: steel blue means pinned, amber means paused or \"this didn't happen\", and green means copied. Anything that isn't telling you about state stays gray.\n\nThe panel sits above editors and terminals all day, so it is dense, flat and quiet. Depth comes from 1px hairlines and small steps in surface lightness, never from shadows or blur. Entry text is set in monospace because what developers copy (commands, tokens, IDs, paths) reads truest that way. Both schemes are hand-tuned pairs in `clip5/theme.py` and switch live with GNOME's color-scheme.\n\nRejected directions: glassy or blurred overlays, colorful branding or gradients, busy history-manager chrome (search, tabs, timestamps, thumbnails), and emoji or a playful tone.",
+    "keyCharacteristics": [
+      "Neutral graphite or paper surfaces, with color reserved for state.",
+      "Flat: hairline borders and tonal steps only, no shadows.",
+      "Monospace Entries and a small sans UI between 9 and 13px.",
+      "A fixed 380px width and at most ten cards, so the panel never scrolls.",
+      "Hand-paired dark and light stylesheets that follow the system scheme."
+    ],
+    "rules": [
+      {
+        "name": "Signal-Only Rule",
+        "body": "A hue appears only when it reports state (pinned, paused, copied, about to delete). If an element is colored and you can't name the state it reports, it should be neutral.",
+        "section": "colors"
+      },
+      {
+        "name": "Paired Scheme Rule",
+        "body": "Every color exists as a hand-tuned dark and light pair. Never add a value to one stylesheet without its counterpart in the other.",
+        "section": "colors"
+      },
+      {
+        "name": "Hairline Rule",
+        "body": "Separation comes from a 1px border or a single lightness step, never from `box-shadow`, blur or glow.",
+        "section": "elevation"
+      }
+    ],
+    "dos": [
+      "**Do** keep color for state: Pin Steel, Pause Amber, Copied Green, and Delete Red on hover only.",
+      "**Do** add every new color to both `DARK_THEME_CSS` and `LIGHT_THEME_CSS` as a tuned pair.",
+      "**Do** set Entry text in `monospace` at 12px and clamp it to 2 lines.",
+      "**Do** show confirmation in place (the inline \"Copied!\") instead of moving or reordering cards.",
+      "**Do** use Glossary terms in UI copy: Entry, Pin, Recents, Pause, Clear All.",
+      "**Do** stay within GTK 3 CSS, which has no CSS variables, grid or transforms."
+    ],
+    "donts": [
+      "**Don't** add `box-shadow`, blur, glass effects, glows or gradients.",
+      "**Don't** add brand-colored surfaces or decorative accents.",
+      "**Don't** add search bars, tabs, timestamps, thumbnails or scrolling lists. Clip5 is not a history manager.",
+      "**Don't** add emoji or playful illustration. The Pill's current 📋 glyph is a known exception and a candidate to replace with the symbolic icon `data/io.github.basemnassar11.Clip5-symbolic.svg`.",
+      "**Don't** grow the panel past 380px or its fixed limits of five Pins and five Recents."
+    ]
+  }
+}
