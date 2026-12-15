@@ -43,7 +43,7 @@ def test_five_pins_disable_pin_on_recents_with_a_notice(
 
     assert card.pin_enabled is False
     assert card.pin_tooltip == "Pin limit reached"
-    assert card.pin_name == "Pin limit reached"
+    assert card.pin_tooltip == "Pin limit reached"
 
 
 @pytest.mark.parametrize("action", ["delete", "unpin"])
@@ -60,28 +60,28 @@ def test_removing_a_pin_re_enables_pin_on_every_recents_card(
     recents = shown(harness).recents
     assert recents and all(card.pin_enabled for card in recents)
     assert all(card.pin_tooltip == "Pin this entry" for card in recents)
-    assert all(card.pin_name == "Pin this entry" for card in recents)
+    assert all(card.pin_tooltip == "Pin this entry" for card in recents)
 
 
 def test_card_description_changes_when_only_the_pin_state_changes() -> None:
     # The HUD rebuilds a section's cards when any description differs.
     entry = Entry("a", 1.0)
     open_ = present(HUDState(recents=(entry,))).recents
-    full = present(HUDState(recents=(entry,), pins_full=True)).recents
+    full = present(HUDState(recents=(entry,), pin_limit_reached=True)).recents
 
     assert open_ != full
     assert [c.text for c in open_] == [c.text for c in full]
 
 
 def test_pinned_cards_offer_unpin_and_never_a_limit_notice() -> None:
-    state = HUDState(pins=(Entry("p", 1.0, 2.0),), pins_full=True)
+    state = HUDState(pins=(Entry("p", 1.0, 2.0),), pin_limit_reached=True)
 
     card = present(state).pins[0]
 
     assert card.pinned is True
     assert card.pin_enabled is True
     assert card.pin_tooltip == "Unpin this entry"
-    assert card.pin_name == "Unpin this entry"
+    assert card.pin_tooltip == "Unpin this entry"
 
 
 def test_copied_confirmation_is_on_the_copied_card_only() -> None:

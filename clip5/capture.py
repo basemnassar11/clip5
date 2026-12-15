@@ -12,9 +12,11 @@ from collections.abc import Callable
 from typing import Protocol
 
 from dataclasses import dataclass
+from enum import StrEnum
 
 from . import constants
 from .engine import HistoryEngine
+from .models import CaptureResult
 from .sensitive import SensitiveFilter
 
 
@@ -46,7 +48,11 @@ def is_eligible(payload: object) -> bool:
 
 
 class LoopGuard:
-    """Suppresses the first clipboard event caused by Clip5's own Copy-back."""
+    """Suppresses the clipboard event caused by Clip5's own Copy-back.
+
+    The next clipboard event of any kind consumes the armed record, so a later
+    copy of the same text is never mistaken for the echo.
+    """
 
     def __init__(
         self,
@@ -65,23 +71,31 @@ class LoopGuard:
     def disarm(self) -> None:
         self._clear()
 
-    def suppresses(self, text: str) -> bool:
-        if self._text is None or text != self._text or self._recorded_at is None:
+    def suppresses(self, payload: object) -> bool:
+        """Consume the armed record on any event; only a matching one in the window is suppressed."""
+        if self._text is None or self._recorded_at is None:
             return False
+        matches = payload == self._text
         elapsed = self._clock() - self._recorded_at
         self._clear()
-        return elapsed <= self._window_seconds
+        return matches and elapsed <= self._window_seconds
 
     def _clear(self) -> None:
         self._text = None
         self._recorded_at = None
 
 
+class OutcomeKind(StrEnum):
+    CAPTURED = "captured"
+    PROMOTED = "promoted"
+    SKIPPED = "skipped"
+
+
 @dataclass(frozen=True)
 class CaptureOutcome:
-    """What one clipboard event came to: "captured", "promoted" or "skipped"."""
+    """What one clipboard event came to."""
 
-    kind: str
+    kind: OutcomeKind
     reason: str | None = None  # why it was skipped; never the clipboard text
 
 
@@ -108,7 +122,7 @@ class Capture:
 
     def decide(self, payload: object, *, paused: bool) -> CaptureOutcome:
         # The Loop Guard goes first so an echo is consumed even while paused.
-        if isinstance(payload, str) and self._loop_guard.suppresses(payload):
+        if self._loop_guard.suppresses(payload):
             return _skipped("loop-guard")
         if paused:
             return _skipped("pause")
@@ -118,10 +132,10 @@ class Capture:
         if self._filter.is_sensitive(payload):
             return _skipped("sensitive")
         result = self._engine.capture(payload)
-        if result == "duplicate-of-pin":
+        if result is CaptureResult.DUPLICATE_OF_PIN:
             return _skipped(result)
-        return CaptureOutcome(result)
+        return CaptureOutcome(OutcomeKind(result))
 
 
 def _skipped(reason: str) -> CaptureOutcome:
-    return CaptureOutcome("skipped", reason)
+    return CaptureOutcome(OutcomeKind.SKIPPED, reason)

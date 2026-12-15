@@ -79,7 +79,6 @@ class EntryCard(Gtk.EventBox):
             "Unpin" if pinned else "Pin",
             view.pin_tooltip,
             self._toggle_pin,
-            name=view.pin_name,
         )
         pin_button.set_sensitive(view.pin_enabled)
         row.pack_end(pin_button, False, False, 0)
@@ -112,13 +111,12 @@ class EntryCard(Gtk.EventBox):
         tooltip: str,
         action: Callable[[], None],
         *extra_classes: str,
-        name: str | None = None,
     ) -> Gtk.Button:
         button = Gtk.Button(label=label)
         button.set_relief(Gtk.ReliefStyle.NONE)
         button.set_focus_on_click(False)
         button.set_tooltip_text(tooltip)
-        button.get_accessible().set_name(name if name is not None else tooltip)
+        button.get_accessible().set_name(tooltip)
         context = button.get_style_context()
         context.add_class("clip5-action")
         for name in extra_classes:

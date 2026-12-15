@@ -2,7 +2,7 @@
 
 The widgets in ``hud``, ``hud_card`` and ``hud_pill`` only apply this
 description, so what the HUD says is testable without a display. The Pin Limit
-is not known here: the controller reports it as ``HUDState.pins_full``.
+is not known here: the controller reports it as ``HUDState.pin_limit_reached``.
 """
 
 from __future__ import annotations
@@ -14,8 +14,6 @@ from .models import Entry, HUDState
 
 PAUSE_TOOLTIP = "Stop capturing new clipboard text"
 RESUME_TOOLTIP = "Resume capturing clipboard text"
-PIN_LIMIT_NOTICE = "Pin limit reached"
-COPY_FAILED_NOTICE = "Copy failed"
 
 
 @dataclass(frozen=True, slots=True)
@@ -26,7 +24,6 @@ class CardView:
     pinned: bool
     pin_enabled: bool
     pin_tooltip: str
-    pin_name: str
     # Excluded from equality: Copied! must update the clicked card in place,
     # never destroy it.
     confirmed: bool = field(default=False, compare=False)
@@ -85,9 +82,7 @@ def exceeds_drag_threshold(dx: float, dy: float) -> bool:
 def _card(entry: Entry, pinned: bool, state: HUDState) -> CardView:
     confirmed = state.copied_text == entry.text
     if pinned:
-        return CardView(entry.text, True, True, "Unpin this entry", "Unpin this entry", confirmed)
-    if state.pins_full:
-        return CardView(
-            entry.text, False, False, PIN_LIMIT_NOTICE, PIN_LIMIT_NOTICE, confirmed
-        )
-    return CardView(entry.text, False, True, "Pin this entry", "Pin this entry", confirmed)
+        return CardView(entry.text, True, True, "Unpin this entry", confirmed)
+    if state.pin_limit_reached:
+        return CardView(entry.text, False, False, constants.PIN_LIMIT_NOTICE, confirmed)
+    return CardView(entry.text, False, True, "Pin this entry", confirmed)

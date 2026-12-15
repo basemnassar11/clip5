@@ -40,31 +40,31 @@ def home(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
 
 
 def test_autostart_install_state_and_remove(home: Path) -> None:
-    assert integrations.autostart_installed() is False
+    assert autostart.is_installed() is False
     integrations.install_autostart()
-    assert integrations.autostart_installed() is True
+    assert autostart.is_installed() is True
     entry = (home / ".config/autostart" / autostart.AUTOSTART_FILENAME).read_text()
     assert f"Exec={home}/bin/clip5\n" in entry
-    integrations.remove_autostart()
-    assert integrations.autostart_installed() is False
+    autostart.uninstall()
+    assert autostart.is_installed() is False
 
 
 def test_shortcut_install_state_and_remove(home: Path) -> None:
-    assert integrations.shortcut_installed() is False
+    assert shortcuts.is_installed() is False
     integrations.install_shortcut()
-    assert integrations.shortcut_installed() is True
+    assert shortcuts.is_installed() is True
     command = shortcuts._get(shortcuts.CUSTOM_SCHEMA, "command", None)
     assert command == f"'{home}/bin/clip5 --toggle'"
-    integrations.remove_shortcut()
-    assert integrations.shortcut_installed() is False
+    shortcuts.uninstall()
+    assert shortcuts.is_installed() is False
 
 
 def test_toggles_flip_state_and_report_it(home: Path) -> None:
     assert integrations.toggle_shortcut() is True
-    assert integrations.shortcut_installed() is True
+    assert shortcuts.is_installed() is True
     assert integrations.toggle_shortcut() is False
     assert integrations.toggle_autostart() is True
-    assert integrations.autostart_installed() is True
+    assert autostart.is_installed() is True
     assert integrations.toggle_autostart() is False
 
 

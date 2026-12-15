@@ -168,7 +168,7 @@ def test_different_text_after_copy_back_is_still_captured(
     assert recents_text(harness) == ["git diff", "git status"]
 
 
-def test_loop_guard_suppresses_only_the_next_matching_event(
+def test_loop_guard_suppresses_only_the_next_event_when_it_matches(
     make_controller: Callable[..., ControllerHarness],
 ) -> None:
     harness = make_controller()
@@ -182,6 +182,39 @@ def test_loop_guard_suppresses_only_the_next_matching_event(
     (entry,) = harness.controller.snapshot().recents
     assert entry.text == "make build"
     assert entry.captured_at == harness.clock.now
+
+
+def test_any_next_event_consumes_the_loop_guard_so_a_later_match_is_captured(
+    make_controller: Callable[..., ControllerHarness],
+) -> None:
+    harness = make_controller()
+    harness.monitor.emit("A")
+    harness.controller.copy_back("A")
+    harness.clock.advance(0.5)
+    harness.monitor.emit("B")
+
+    harness.clock.advance(0.5)
+    harness.monitor.emit("A")
+
+    (newest, *_rest) = harness.controller.snapshot().recents
+    assert newest.text == "A"
+    assert newest.captured_at == harness.clock.now
+
+
+def test_the_loop_guard_is_consumed_by_an_event_even_while_paused(
+    make_controller: Callable[..., ControllerHarness],
+) -> None:
+    harness = make_controller()
+    harness.monitor.emit("A")
+    harness.controller.copy_back("A")
+    harness.controller.pause()
+    harness.monitor.emit("B")
+    harness.controller.resume()
+
+    harness.clock.advance(0.5)
+    harness.monitor.emit("A")
+
+    assert harness.controller.snapshot().recents[0].captured_at == harness.clock.now
 
 
 def test_loop_guard_expires_so_a_later_intentional_copy_is_captured(

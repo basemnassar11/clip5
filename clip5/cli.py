@@ -174,7 +174,7 @@ def _installer_action(arguments: Sequence[str]) -> str | None:
 
 
 def _run_installer(action: str) -> int:
-    from . import integrations, shortcuts
+    from . import autostart, integrations, shortcuts
 
     try:
         if action == "install-shortcut":
@@ -184,12 +184,12 @@ def _run_installer(action: str) -> int:
                 f"{integrations.shortcut_command()}"
             )
         elif action == "uninstall-shortcut":
-            integrations.remove_shortcut()
+            shortcuts.uninstall()
             print(f"clip5: removed the {shortcuts.DISPLAY_BINDING} keybinding")
         elif action == "install-autostart":
             print(f"clip5: installed autostart entry {integrations.install_autostart()}")
         elif action == "uninstall-autostart":
-            integrations.remove_autostart()
+            autostart.uninstall()
             print("clip5: removed the autostart entry")
     except (shortcuts.ShortcutError, OSError) as error:
         print(f"clip5: {error}", file=sys.stderr)

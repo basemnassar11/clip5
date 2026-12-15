@@ -16,7 +16,7 @@ try:
 except (ImportError, ValueError):  # pragma: no cover - host dependency
     AppIndicator = None
 
-from . import constants, integrations
+from . import autostart, constants, integrations, shortcuts
 from .controller import ClipController
 from .logging import ApplicationLog
 from .models import HUDState
@@ -92,12 +92,12 @@ class Clip5Tray:
         menu.append(self._clear_item)
 
         self._shortcut_item = Gtk.CheckMenuItem(label="Global shortcut")
-        self._shortcut_item.set_active(integrations.shortcut_installed())
+        self._shortcut_item.set_active(shortcuts.is_installed())
         self._shortcut_item.connect("toggled", self._on_shortcut_toggled)
         menu.append(self._shortcut_item)
 
         self._autostart_item = Gtk.CheckMenuItem(label="Start at login")
-        self._autostart_item.set_active(integrations.autostart_installed())
+        self._autostart_item.set_active(autostart.is_installed())
         self._autostart_item.connect("toggled", self._on_autostart_toggled)
         menu.append(self._autostart_item)
 

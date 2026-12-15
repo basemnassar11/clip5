@@ -3,6 +3,23 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from enum import StrEnum
+
+
+class CaptureResult(StrEnum):
+    """What the history engine did with Captured text (values appear in the event log)."""
+
+    CAPTURED = "captured"
+    PROMOTED = "promoted"
+    DUPLICATE_OF_PIN = "duplicate-of-pin"
+
+
+class PinResult(StrEnum):
+    """Whether a Pin was taken and, if not, why."""
+
+    PINNED = "pinned"
+    PIN_LIMIT = "pin-limit"
+    UNKNOWN = "unknown"
 
 
 @dataclass(frozen=True, slots=True)
@@ -32,7 +49,7 @@ class HUDState:
     copied_text: str | None = None
     notice: str | None = None
     visible: bool = True
-    pins_full: bool = False
+    pin_limit_reached: bool = False
     collapsed: bool = False
 
     @property

@@ -12,11 +12,10 @@ from collections.abc import Callable
 from typing import TypeAlias
 
 from . import constants
-from .capture import Capture, ClipboardMonitor, ClipboardWriter, LoopGuard
+from .capture import Capture, ClipboardMonitor, ClipboardWriter, LoopGuard, OutcomeKind
 from .config import Config
 from .engine import HistoryEngine
-from .hud_presentation import COPY_FAILED_NOTICE, PIN_LIMIT_NOTICE
-from .models import HUDState
+from .models import HUDState, PinResult
 from .sensitive import SensitiveFilter
 from .storage import HistoryStore
 
@@ -146,15 +145,16 @@ class ClipController:
 
     def on_clipboard_text(self, payload: object) -> None:
         outcome = self._capture.decide(payload, paused=self._paused)
-        if outcome.kind == "skipped":
+        if outcome.kind is OutcomeKind.SKIPPED:
             return self._record(f"capture-skipped:{outcome.reason}")
         self._history_changed()
 
     def pin(self, text: str) -> bool:
         """Protect an Entry from eviction, reporting whether the Pin was taken."""
-        if not self._engine.pin(text):
-            if self._engine.pins_full and any(e.text == text for e in self._engine.entries()):
-                self._set_notice(PIN_LIMIT_NOTICE)
+        result = self._engine.pin(text)
+        if result is PinResult.PIN_LIMIT:
+            self._set_notice(constants.PIN_LIMIT_NOTICE)
+        if result is not PinResult.PINNED:
             return False
         self._history_changed()
         return True
@@ -185,9 +185,9 @@ class ClipController:
         except Exception:
             self._capture.disarm()
             self._copied_text = None
-            self._set_notice(COPY_FAILED_NOTICE)
+            self._set_notice(constants.COPY_FAILED_NOTICE)
             return
-        self._clear_notice(COPY_FAILED_NOTICE)
+        self._clear_notice(notify=False)  # the notification below covers it
         self._copied_text = text
         self._confirmation_serial += 1
         serial = self._confirmation_serial
@@ -199,7 +199,7 @@ class ClipController:
         self._notify()
 
     def clear_confirmation(self) -> None:
-        self._clear_notice(COPY_FAILED_NOTICE)
+        self._clear_notice()
         self._expire_confirmation(self._confirmation_serial)
 
     def snapshot(self) -> HUDState:
@@ -210,7 +210,7 @@ class ClipController:
             copied_text=self._copied_text,
             notice=self._notice,
             visible=self._visible,
-            pins_full=self._engine.pins_full,
+            pin_limit_reached=self._engine.pin_limit_reached,
             collapsed=self._collapsed,
         )
 
@@ -276,13 +276,16 @@ class ClipController:
         self._notice = text
         self._notice_serial += 1
         serial = self._notice_serial
-        self._schedule(constants.CONFIRMATION_SECONDS, lambda: self._expire_notice(serial))
+        self._schedule(constants.NOTICE_SECONDS, lambda: self._expire_notice(serial))
         self._notify()
 
-    def _clear_notice(self, text: str) -> None:
-        if self._notice == text:
-            self._notice = None
-            self._notice_serial += 1
+    def _clear_notice(self, *, notify: bool = True) -> None:
+        if self._notice is None:
+            return
+        self._notice = None
+        self._notice_serial += 1  # an older timer must not clear a later Notice
+        if notify:
+            self._notify()
 
     def _expire_notice(self, serial: int) -> None:
         if serial != self._notice_serial or self._notice is None:
