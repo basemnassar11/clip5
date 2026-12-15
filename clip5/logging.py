@@ -11,18 +11,14 @@ from __future__ import annotations
 
 import os
 import time
-from collections.abc import Mapping
 from pathlib import Path
 
-from . import constants
+from . import constants, private_files
 
 
-def default_log_path(environ: Mapping[str, str] | None = None) -> Path:
+def default_log_path() -> Path:
     """Return ``$XDG_STATE_HOME/clip5/clip5.log`` with a local-state fallback."""
-    env = os.environ if environ is None else environ
-    state_home = env.get("XDG_STATE_HOME", "").strip()
-    root = Path(state_home) if state_home else Path.home() / ".local" / "state"
-    return root / constants.LOG_DIRECTORY / constants.LOG_FILENAME
+    return private_files.xdg_state_home() / constants.LOG_DIRECTORY / constants.LOG_FILENAME
 
 
 def content_free(value: object) -> str:

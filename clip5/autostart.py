@@ -2,20 +2,16 @@
 
 from __future__ import annotations
 
-import os
-from collections.abc import Mapping
 from pathlib import Path
 
-APP_ID = "io.github.basemnassar11.Clip5"
-AUTOSTART_FILENAME = f"{APP_ID}.desktop"
+from . import constants, private_files
+
+AUTOSTART_FILENAME = f"{constants.APP_ID}.desktop"
 
 
-def default_path(environ: Mapping[str, str] | None = None) -> Path:
+def default_path() -> Path:
     """Return ``$XDG_CONFIG_HOME/autostart/<app-id>.desktop``."""
-    env = os.environ if environ is None else environ
-    config_home = env.get("XDG_CONFIG_HOME", "").strip()
-    root = Path(config_home) if config_home else Path.home() / ".config"
-    return root / "autostart" / AUTOSTART_FILENAME
+    return private_files.xdg_config_home() / "autostart" / AUTOSTART_FILENAME
 
 
 def installed_launcher() -> str:
@@ -43,7 +39,6 @@ def is_installed(path: Path | str | None = None) -> bool:
 def install(launcher: str, path: Path | str | None = None) -> Path:
     """Write an autostart entry that launches Clip5 visibly at login."""
     target = Path(path) if path is not None else default_path()
-    target.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
     content = (
         "[Desktop Entry]\n"
         "Type=Application\n"
@@ -53,17 +48,8 @@ def install(launcher: str, path: Path | str | None = None) -> Path:
         "Terminal=false\n"
         "X-GNOME-Autostart-enabled=true\n"
     )
-    temporary = target.with_name(f".{target.name}.{os.getpid()}.tmp")
-    try:
-        temporary.write_text(content, encoding="utf-8")
-        os.chmod(temporary, 0o600)
-        os.replace(temporary, target)
-    finally:
-        try:
-            temporary.unlink()
-        except FileNotFoundError:
-            pass
-    os.chmod(target, 0o600)
+    # The autostart directory belongs to the desktop, so its mode is left alone.
+    private_files.write_private_file(target, content, own_directory=False)
     return target
 
 
