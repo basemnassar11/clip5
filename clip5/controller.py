@@ -13,6 +13,7 @@ from typing import TypeAlias
 
 from . import constants
 from .capture import CaptureGate, ClipboardMonitor, ClipboardWriter, LoopGuard
+from .config import Config
 from .engine import HistoryEngine
 from .models import HUDState
 from .sensitive import SensitiveFilter
@@ -29,20 +30,27 @@ class ClipController:
         *,
         monitor: ClipboardMonitor,
         clipboard: ClipboardWriter,
-        engine: HistoryEngine,
-        gate: CaptureGate | None = None,
-        loop_guard: LoopGuard | None = None,
-        filter: SensitiveFilter | None = None,
-        schedule: Scheduler | None = None,
-        store: HistoryStore | None = None,
-        event_log: Callable[[str], None] | None = None,
+        store: HistoryStore,
+        schedule: Scheduler,
+        event_log: Callable[[str], None] | None,
+        config: Config,
+        wall_clock: Callable[[], float],
+        monotonic_clock: Callable[[], float],
     ) -> None:
+        """Take only real adapters, configuration and two clocks.
+
+        The wall clock stamps Entries; the monotonic clock times the Loop Guard
+        window. The in-process parts are built here, not injected.
+        """
         self._monitor = monitor
         self._clipboard = clipboard
-        self._engine = engine
-        self._gate = gate if gate is not None else CaptureGate()
-        self._loop_guard = loop_guard if loop_guard is not None else LoopGuard()
-        self._filter = filter if filter is not None else SensitiveFilter()
+        self._engine = HistoryEngine(clock=wall_clock)
+        self._gate = CaptureGate()
+        self._loop_guard = LoopGuard(clock=monotonic_clock)
+        self._filter = SensitiveFilter(
+            enabled=config.sensitive_filter_enabled,
+            patterns=config.filter_patterns,
+        )
         self._schedule = schedule
         self._store = store
         self._event_log = event_log
@@ -55,6 +63,10 @@ class ClipController:
         self._confirmation_serial = 0
         self._history_dirty = False
         self._save_serial = 0
+
+    @property
+    def invalid_filter_pattern_count(self) -> int:
+        return self._filter.invalid_pattern_count
 
     def start(self) -> None:
         if self._started:
