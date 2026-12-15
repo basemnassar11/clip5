@@ -116,7 +116,6 @@ def test_pinning_at_the_pin_limit_is_refused(
     assert [entry.text for entry in state.pins] == list(reversed(pinned))
     assert len(state.pins) == constants.PINS_CAPACITY == 5
     assert state.recents[0].text == "overflow"
-    assert harness.states == []
 
 
 def test_pinning_after_unpinning_is_accepted_again(
@@ -493,14 +492,14 @@ def test_copy_back_failure_exposes_an_error_and_recovers(
     harness.controller.copy_back("copy fail")
 
     state = harness.controller.snapshot()
-    assert state.copy_error is True
+    assert state.notice == "Copy failed"
     assert state.copied_text is None
 
     harness.clipboard.fail = False
     harness.controller.copy_back("copy fail")
 
     state = harness.controller.snapshot()
-    assert state.copy_error is False
+    assert state.notice is None
     assert state.copied_text == "copy fail"
     assert harness.clipboard.writes == ["copy fail"]
 

@@ -17,7 +17,7 @@ from .hud_presentation import CardView
 
 CARD_TEXT_MAX_CHARS = 36
 
-Action = Callable[[str], bool]
+Action = Callable[[str], object]
 
 
 def _ignore_action(_text: str) -> bool:

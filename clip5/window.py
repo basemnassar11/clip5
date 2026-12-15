@@ -52,7 +52,7 @@ class HudWindow(Gtk.Window):
         on_copy_back: Callable[[str], None] | None = None,
         on_toggle_pause: Callable[[], None] | None = None,
         *,
-        on_pin: Callable[[str], bool] | None = None,
+        on_pin: Callable[[str], object] | None = None,
         on_unpin: Callable[[str], bool] | None = None,
         on_delete: Callable[[str], bool] | None = None,
         on_clear_all: Callable[[], None] | None = None,

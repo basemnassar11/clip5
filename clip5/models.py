@@ -30,7 +30,7 @@ class HUDState:
     pins: tuple[Entry, ...] = ()
     paused: bool = False
     copied_text: str | None = None
-    copy_error: bool = False
+    notice: str | None = None
     visible: bool = True
     pins_full: bool = False
 
