@@ -47,6 +47,13 @@ window.clip5-hud .clip5-empty {
     font-size: 12px;
 }
 
+window.clip5-hud .clip5-section {
+    color: #8d8d99;
+    font-size: 10px;
+    font-weight: 700;
+    padding-top: 2px;
+}
+
 window.clip5-hud .clip5-card {
     background-color: #242428;
     border: 1px solid #34343a;
@@ -59,6 +66,16 @@ window.clip5-hud .clip5-card:hover {
     border-color: #4b4b55;
 }
 
+window.clip5-hud .clip5-card.clip5-pin {
+    background-color: #22303a;
+    border-color: #4a7fa8;
+}
+
+window.clip5-hud .clip5-card.clip5-pin:hover {
+    background-color: #283a46;
+    border-color: #5f9ac5;
+}
+
 window.clip5-hud .clip5-card-text {
     font-family: monospace;
     font-size: 12px;
@@ -69,6 +86,42 @@ window.clip5-hud .clip5-copied {
     color: #8ed18e;
     font-size: 11px;
     font-weight: 700;
+}
+
+window.clip5-hud .clip5-pin-badge {
+    color: #7fb3d5;
+    font-size: 9px;
+    font-weight: 700;
+}
+
+window.clip5-hud .clip5-action {
+    background-color: transparent;
+    background-image: none;
+    border: none;
+    box-shadow: none;
+    color: #9a9aa6;
+    font-size: 11px;
+    font-weight: 600;
+    min-height: 0;
+    min-width: 0;
+    padding: 1px 5px;
+    text-shadow: none;
+}
+
+window.clip5-hud .clip5-action:hover {
+    background-color: #3a3a42;
+    border-radius: 3px;
+    color: #ffffff;
+}
+
+window.clip5-hud .clip5-delete:hover {
+    color: #ff8a8a;
+}
+
+window.clip5-hud .clip5-notice {
+    color: #e5b567;
+    font-size: 11px;
+    font-weight: 600;
 }
 
 window.clip5-hud separator {
@@ -106,6 +159,13 @@ window.clip5-hud .clip5-empty {
     font-size: 12px;
 }
 
+window.clip5-hud .clip5-section {
+    color: #6b6b76;
+    font-size: 10px;
+    font-weight: 700;
+    padding-top: 2px;
+}
+
 window.clip5-hud .clip5-card {
     background-color: #ffffff;
     border: 1px solid #dedee4;
@@ -118,6 +178,16 @@ window.clip5-hud .clip5-card:hover {
     border-color: #c3c3cd;
 }
 
+window.clip5-hud .clip5-card.clip5-pin {
+    background-color: #e8f1f8;
+    border-color: #8fb8d8;
+}
+
+window.clip5-hud .clip5-card.clip5-pin:hover {
+    background-color: #dcebf7;
+    border-color: #6fa3cc;
+}
+
 window.clip5-hud .clip5-card-text {
     font-family: monospace;
     font-size: 12px;
@@ -128,6 +198,42 @@ window.clip5-hud .clip5-copied {
     color: #1a7f37;
     font-size: 11px;
     font-weight: 700;
+}
+
+window.clip5-hud .clip5-pin-badge {
+    color: #2f6f9f;
+    font-size: 9px;
+    font-weight: 700;
+}
+
+window.clip5-hud .clip5-action {
+    background-color: transparent;
+    background-image: none;
+    border: none;
+    box-shadow: none;
+    color: #5f5f69;
+    font-size: 11px;
+    font-weight: 600;
+    min-height: 0;
+    min-width: 0;
+    padding: 1px 5px;
+    text-shadow: none;
+}
+
+window.clip5-hud .clip5-action:hover {
+    background-color: #dedee6;
+    border-radius: 3px;
+    color: #111114;
+}
+
+window.clip5-hud .clip5-delete:hover {
+    color: #c0392b;
+}
+
+window.clip5-hud .clip5-notice {
+    color: #8a5a00;
+    font-size: 11px;
+    font-weight: 600;
 }
 
 window.clip5-hud separator {
