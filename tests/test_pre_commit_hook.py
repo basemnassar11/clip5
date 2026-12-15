@@ -1,7 +1,7 @@
 import subprocess
 from pathlib import Path
 
-HOOK = Path(__file__).resolve().parent.parent / ".githooks" / "pre-commit"
+HOOK = Path(__file__).resolve().parent.parent / ".githooks" / "check-size"
 
 
 def _run(repo, files):
