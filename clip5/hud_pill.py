@@ -22,7 +22,7 @@ from .hud_presentation import HudPresentation, exceeds_drag_threshold, present
 from .models import HUDState
 
 PILL_TOOLTIP = "Click to expand; drag to move"
-PILL_GLYPH = "📋"
+PILL_ICON = "edit-paste-symbolic"
 
 DragStart = Callable[[float, float, int], bool]
 
@@ -56,17 +56,23 @@ class PillView(Gtk.EventBox):
         row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
         row.set_halign(Gtk.Align.CENTER)
         row.set_valign(Gtk.Align.CENTER)
-        glyph = Gtk.Label(label=PILL_GLYPH)
+        glyph = Gtk.Image.new_from_icon_name(PILL_ICON, Gtk.IconSize.MENU)
         glyph.get_style_context().add_class("clip5-pill-glyph")
         self._count_label = Gtk.Label(label="0")
-        self._count_label.get_style_context().add_class("clip5-pill-count")
-        self._pause_dot = Gtk.Label(label="●")
+        self._count_label.set_size_request(22, 20)
+        self._count_label.get_style_context().add_class("clip5-plate")
+        self._pause_dot = Gtk.Image.new_from_icon_name(
+            "media-playback-pause-symbolic", Gtk.IconSize.MENU
+        )
         self._pause_dot.set_no_show_all(True)
         self._pause_dot.get_style_context().add_class("clip5-pill-paused")
         self._pause_dot.get_accessible().set_name("Recording paused")
         row.pack_start(glyph, False, False, 0)
         row.pack_start(self._count_label, False, False, 0)
         row.pack_start(self._pause_dot, False, False, 0)
+        # The Pill is no_show_all inside the HUD, so the window's show_all()
+        # never reaches these children: show them here.
+        row.show_all()
         self.add(row)
 
         self.connect("button-press-event", self._on_button_press)

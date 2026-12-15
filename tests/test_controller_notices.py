@@ -54,13 +54,13 @@ def test_second_copy_failure_lasts_its_full_time(make_controller: Make) -> None:
     harness = make_controller()
     harness.clipboard.fail = True
     harness.controller.copy_back("x")
-    assert notice(harness) == "Copy failed"
+    assert notice(harness) == constants.COPY_FAILED_NOTICE
     harness.scheduler.advance(constants.NOTICE_SECONDS * 0.6)
 
     harness.controller.copy_back("x")
     harness.scheduler.advance(constants.NOTICE_SECONDS * 0.6)  # first timer fires
 
-    assert notice(harness) == "Copy failed"
+    assert notice(harness) == constants.COPY_FAILED_NOTICE
     harness.scheduler.advance(constants.NOTICE_SECONDS * 0.5)
     assert notice(harness) is None
 
@@ -84,8 +84,8 @@ def test_a_notice_appears_once_and_new_captures_do_not_restart_it(make_controlle
 
     capture(harness, "new capture")
 
-    assert present(harness.controller.snapshot()).notice == "Copy failed"
-    assert all(present(state).notice == "Copy failed" for state in harness.states[-2:])
+    assert present(harness.controller.snapshot()).notice == constants.COPY_FAILED_NOTICE
+    assert all(present(state).notice == constants.COPY_FAILED_NOTICE for state in harness.states[-2:])
     assert [t for t in harness.scheduler.delays[timers:] if t == constants.NOTICE_SECONDS] == []
 
 
@@ -111,4 +111,4 @@ def test_a_cleared_notices_timer_does_not_expire_the_next_one(make_controller: M
     harness.controller.copy_back("x")
     harness.scheduler.advance(constants.NOTICE_SECONDS * 0.6)  # the first timer fires
 
-    assert notice(harness) == "Copy failed"
+    assert notice(harness) == constants.COPY_FAILED_NOTICE

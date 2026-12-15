@@ -1,219 +1,844 @@
 {
   "schemaVersion": 2,
-  "generatedAt": "2026-12-15T10:39:08.108008+00:00",
+  "generatedAt": "2026-12-15T10:58:39Z",
   "title": "Design System: Clip5",
   "extensions": {
     "colorMeta": {
-      "pin-steel-dark": {
+      "ground-dark": {
+        "role": "neutral",
+        "displayName": "Warm Graphite / Bone Ground (dark)",
+        "canonical": "#1f1d1a",
+        "tonalRamp": [
+          "#0c0b0a",
+          "#282624",
+          "#464542",
+          "#686662",
+          "#8b8985",
+          "#b0adaa",
+          "#d2d1ce",
+          "#f0eeec"
+        ],
+        "purpose": "The HUD body and odd rows."
+      },
+      "ground-light": {
+        "role": "neutral",
+        "displayName": "Warm Graphite / Bone Ground (light)",
+        "canonical": "#f7f3ec",
+        "tonalRamp": [
+          "#0c0b09",
+          "#282623",
+          "#474540",
+          "#696660",
+          "#8c8983",
+          "#b0ada8",
+          "#d3d1cc",
+          "#f0eeeb"
+        ],
+        "purpose": "The HUD body and odd rows."
+      },
+      "board-dark": {
+        "role": "neutral",
+        "displayName": "Board Stripe (dark)",
+        "canonical": "#24221f",
+        "tonalRamp": [
+          "#0c0b0a",
+          "#272624",
+          "#464542",
+          "#686662",
+          "#8b8985",
+          "#b0adaa",
+          "#d2d1ce",
+          "#f0eeec"
+        ],
+        "purpose": "Even rows, one step off the ground."
+      },
+      "board-light": {
+        "role": "neutral",
+        "displayName": "Board Stripe (light)",
+        "canonical": "#f0eadf",
+        "tonalRamp": [
+          "#0d0b08",
+          "#292621",
+          "#48453e",
+          "#6a655d",
+          "#8e887f",
+          "#b2ada5",
+          "#d4d0ca",
+          "#f1eee9"
+        ],
+        "purpose": "Even rows, one step off the ground."
+      },
+      "hover-dark": {
+        "role": "neutral",
+        "displayName": "Hover Plank (dark)",
+        "canonical": "#2c2925",
+        "tonalRamp": [
+          "#0c0b09",
+          "#282624",
+          "#474541",
+          "#696561",
+          "#8c8984",
+          "#b0ada9",
+          "#d3d0cd",
+          "#f0eeeb"
+        ],
+        "purpose": "Row, Pause button and Pill hover fill."
+      },
+      "hover-light": {
+        "role": "neutral",
+        "displayName": "Hover Plank (light)",
+        "canonical": "#e8e0d2",
+        "tonalRamp": [
+          "#0d0b07",
+          "#2a261f",
+          "#49443b",
+          "#6c655a",
+          "#8f887c",
+          "#b3ada3",
+          "#d5d0c7",
+          "#f2eee7"
+        ],
+        "purpose": "Row, Pause button and Pill hover fill."
+      },
+      "rule-dark": {
+        "role": "neutral",
+        "displayName": "Rack Rule (dark)",
+        "canonical": "#2e2b27",
+        "tonalRamp": [
+          "#0c0b09",
+          "#282624",
+          "#474541",
+          "#696561",
+          "#8c8984",
+          "#b0ada9",
+          "#d3d0cd",
+          "#f0eeeb"
+        ],
+        "purpose": "The 1px gaps between hooks."
+      },
+      "rule-light": {
+        "role": "neutral",
+        "displayName": "Rack Rule (light)",
+        "canonical": "#e4dccd",
+        "tonalRamp": [
+          "#0d0b06",
+          "#2a261f",
+          "#49443b",
+          "#6c6559",
+          "#8f887c",
+          "#b3ada2",
+          "#d5d0c7",
+          "#f2eee6"
+        ],
+        "purpose": "The 1px gaps between hooks."
+      },
+      "edge-dark": {
+        "role": "neutral",
+        "displayName": "Edge (dark)",
+        "canonical": "#3a3631",
+        "tonalRamp": [
+          "#0c0b09",
+          "#282623",
+          "#484440",
+          "#696560",
+          "#8d8883",
+          "#b1ada8",
+          "#d4d0cc",
+          "#f1eeeb"
+        ],
+        "purpose": "Window and Pill border, separators, action hover fill."
+      },
+      "edge-light": {
+        "role": "neutral",
+        "displayName": "Edge (light)",
+        "canonical": "#d3c9b7",
+        "tonalRamp": [
+          "#0e0b05",
+          "#2b261d",
+          "#4b4438",
+          "#6d6556",
+          "#918878",
+          "#b5ad9f",
+          "#d7d0c5",
+          "#f3eee5"
+        ],
+        "purpose": "Window and Pill border, separators, action hover fill."
+      },
+      "control-dark": {
+        "role": "neutral",
+        "displayName": "Control Fill (dark)",
+        "canonical": "#2f2b27",
+        "tonalRamp": [
+          "#0c0b09",
+          "#282623",
+          "#484441",
+          "#696561",
+          "#8d8884",
+          "#b1ada9",
+          "#d4d0cd",
+          "#f1eeeb"
+        ],
+        "purpose": "Pause button fill."
+      },
+      "control-light": {
+        "role": "neutral",
+        "displayName": "Control Fill (light)",
+        "canonical": "#fffcf6",
+        "tonalRamp": [
+          "#0c0b09",
+          "#282623",
+          "#474541",
+          "#686661",
+          "#8b8984",
+          "#b0aea9",
+          "#d3d1cd",
+          "#f0eeeb"
+        ],
+        "purpose": "Pause button fill."
+      },
+      "control-edge-dark": {
+        "role": "neutral",
+        "displayName": "Control Edge (dark)",
+        "canonical": "#474139",
+        "tonalRamp": [
+          "#0d0b08",
+          "#292621",
+          "#49443e",
+          "#6b655d",
+          "#8e8880",
+          "#b3ada6",
+          "#d5d0ca",
+          "#f2eee9"
+        ],
+        "purpose": "Pause button border and Pill hover border."
+      },
+      "control-edge-light": {
+        "role": "neutral",
+        "displayName": "Control Edge (light)",
+        "canonical": "#c9bea9",
+        "tonalRamp": [
+          "#0e0b05",
+          "#2b261b",
+          "#4b4436",
+          "#6e6553",
+          "#928876",
+          "#b5ad9d",
+          "#d7d0c3",
+          "#f3eee3"
+        ],
+        "purpose": "Pause button border and Pill hover border."
+      },
+      "ink-dark": {
+        "role": "neutral",
+        "displayName": "Off-White / Graphite Ink (dark)",
+        "canonical": "#efe9df",
+        "tonalRamp": [
+          "#0d0b08",
+          "#292621",
+          "#48443e",
+          "#6a655d",
+          "#8d8880",
+          "#b2ada6",
+          "#d4d0ca",
+          "#f1eee9"
+        ],
+        "purpose": "Entry text, Notices, hover ink."
+      },
+      "ink-light": {
+        "role": "neutral",
+        "displayName": "Off-White / Graphite Ink (light)",
+        "canonical": "#1f1d1a",
+        "tonalRamp": [
+          "#0c0b0a",
+          "#282624",
+          "#464542",
+          "#686662",
+          "#8b8985",
+          "#b0adaa",
+          "#d2d1ce",
+          "#f0eeec"
+        ],
+        "purpose": "Entry text, Notices, hover ink."
+      },
+      "muted-dark": {
+        "role": "neutral",
+        "displayName": "Muted Ink (dark)",
+        "canonical": "#a59d90",
+        "tonalRamp": [
+          "#0d0b07",
+          "#2a261f",
+          "#4a443b",
+          "#6c655a",
+          "#8f887c",
+          "#b3ada3",
+          "#d6d0c7",
+          "#f2eee7"
+        ],
+        "purpose": "Title, section labels, Clear All, Pill glyph."
+      },
+      "muted-light": {
+        "role": "neutral",
+        "displayName": "Muted Ink (light)",
+        "canonical": "#5b5449",
+        "tonalRamp": [
+          "#0d0b07",
+          "#2a2620",
+          "#4a443c",
+          "#6c655b",
+          "#8f887d",
+          "#b3ada3",
+          "#d5d0c8",
+          "#f2eee7"
+        ],
+        "purpose": "Title, section labels, Clear All, Pill glyph."
+      },
+      "faint-dark": {
+        "role": "neutral",
+        "displayName": "Faint Ink (dark)",
+        "canonical": "#968e80",
+        "tonalRamp": [
+          "#0e0b06",
+          "#2a261f",
+          "#4a443b",
+          "#6c6559",
+          "#90887b",
+          "#b4ada2",
+          "#d6d0c7",
+          "#f2eee6"
+        ],
+        "purpose": "Count, hook labels, action icons, empty numeral."
+      },
+      "faint-light": {
+        "role": "neutral",
+        "displayName": "Faint Ink (light)",
+        "canonical": "#6b6357",
+        "tonalRamp": [
+          "#0e0b07",
+          "#2a261f",
+          "#4a443b",
+          "#6c655a",
+          "#90887c",
+          "#b4ada3",
+          "#d6d0c7",
+          "#f2eee7"
+        ],
+        "purpose": "Count, hook labels, action icons, empty numeral."
+      },
+      "hollow-dark": {
+        "role": "neutral",
+        "displayName": "Hollow (dark)",
+        "canonical": "#6e665a",
+        "tonalRamp": [
+          "#0e0b07",
+          "#2a261f",
+          "#4a443b",
+          "#6c655a",
+          "#90887c",
+          "#b4ada3",
+          "#d6d0c7",
+          "#f2eee7"
+        ],
+        "purpose": "Disabled controls and the empty plate dashed border."
+      },
+      "hollow-light": {
+        "role": "neutral",
+        "displayName": "Hollow (light)",
+        "canonical": "#958a75",
+        "tonalRamp": [
+          "#0e0b04",
+          "#2b261b",
+          "#4c4435",
+          "#6f6552",
+          "#928875",
+          "#b6ad9c",
+          "#d8d0c2",
+          "#f4eee2"
+        ],
+        "purpose": "Disabled controls and the empty plate dashed border."
+      },
+      "brass-dark": {
         "role": "primary",
-        "displayName": "Pin Steel",
-        "canonical": "#4a7fa8",
+        "displayName": "Hook Brass (dark)",
+        "canonical": "#c8a15a",
         "tonalRamp": [
-          "#14222d",
-          "#1f3446",
-          "#2b4860",
-          "#3a6283",
-          "#4a7fa8",
-          "#7fa7c7",
-          "#b3cde1",
-          "#e8f1f8"
-        ]
+          "#160800",
+          "#362200",
+          "#5a4002",
+          "#81601b",
+          "#a68342",
+          "#c8a974",
+          "#e7cda1",
+          "#ffecc9"
+        ],
+        "purpose": "Hook numeral plates only."
       },
-      "pause-amber-dark": {
+      "brass-light": {
+        "role": "primary",
+        "displayName": "Hook Brass (light)",
+        "canonical": "#7a5819",
+        "tonalRamp": [
+          "#150800",
+          "#352200",
+          "#594012",
+          "#806029",
+          "#a4834d",
+          "#c6a97b",
+          "#e6cda7",
+          "#ffecce"
+        ],
+        "purpose": "Hook numeral plates only."
+      },
+      "on-brass-dark": {
+        "role": "primary",
+        "displayName": "On-Brass Ink (dark)",
+        "canonical": "#1f1d1a",
+        "tonalRamp": [
+          "#0c0b0a",
+          "#282624",
+          "#464542",
+          "#686662",
+          "#8b8985",
+          "#b0adaa",
+          "#d2d1ce",
+          "#f0eeec"
+        ],
+        "purpose": "Numeral on a brass-filled Pin plate."
+      },
+      "on-brass-light": {
+        "role": "primary",
+        "displayName": "On-Brass Ink (light)",
+        "canonical": "#fffaf0",
+        "tonalRamp": [
+          "#0d0b08",
+          "#282621",
+          "#48453e",
+          "#6a665e",
+          "#8d8980",
+          "#b1ada6",
+          "#d4d1ca",
+          "#f1eee9"
+        ],
+        "purpose": "Numeral on a brass-filled Pin plate."
+      },
+      "fob-dark": {
         "role": "secondary",
-        "displayName": "Pause Amber",
-        "canonical": "#f5c451",
+        "displayName": "Patina Fob (dark)",
+        "canonical": "#6fb39c",
         "tonalRamp": [
-          "#2e2208",
-          "#4a3a10",
-          "#7a5200",
-          "#a87a12",
-          "#d9a332",
-          "#f5c451",
-          "#f8dc94",
-          "#fbe9bd"
-        ]
+          "#001009",
+          "#042e23",
+          "#1c5040",
+          "#357360",
+          "#5a9883",
+          "#87bba8",
+          "#b1dccc",
+          "#d6f7eb"
+        ],
+        "purpose": "Pin action icon while pinned."
       },
-      "copied-green-dark": {
-        "role": "tertiary",
-        "displayName": "Copied Green",
-        "canonical": "#8ed18e",
+      "fob-light": {
+        "role": "secondary",
+        "displayName": "Patina Fob (light)",
+        "canonical": "#2c7560",
         "tonalRamp": [
-          "#0f2a16",
-          "#154d24",
-          "#1a7f37",
-          "#3d9a52",
-          "#62b46d",
-          "#8ed18e",
-          "#bfe5bf",
-          "#e9f6e9"
-        ]
+          "#001009",
+          "#022e23",
+          "#195040",
+          "#327460",
+          "#579883",
+          "#85bba9",
+          "#b0ddcc",
+          "#d5f8eb"
+        ],
+        "purpose": "Pin action icon while pinned."
       },
-      "delete-red-dark": {
-        "role": "tertiary",
-        "displayName": "Delete Red",
-        "canonical": "#ff8a8a",
+      "taken-dark": {
+        "role": "secondary",
+        "displayName": "Taken Moss (dark)",
+        "canonical": "#262a20",
         "tonalRamp": [
-          "#2e0f0c",
-          "#5a1c16",
-          "#8a2a20",
-          "#c0392b",
-          "#e0605a",
-          "#ff8a8a",
-          "#ffbcbc",
-          "#ffeaea"
-        ]
+          "#0a0c08",
+          "#252821",
+          "#43473e",
+          "#64685d",
+          "#868b80",
+          "#acb0a6",
+          "#cfd2ca",
+          "#edf0e9"
+        ],
+        "purpose": "Fill of the row just taken."
       },
-      "surface-dark": {
-        "role": "neutral",
-        "displayName": "Graphite Surface",
-        "canonical": "#1c1c1f",
+      "taken-light": {
+        "role": "secondary",
+        "displayName": "Taken Moss (light)",
+        "canonical": "#e9eedb",
         "tonalRamp": [
-          "#1c1c1f",
-          "#242428",
-          "#2e2e34",
-          "#34343a",
-          "#4b4b55",
-          "#8d8d99",
-          "#dedee4",
-          "#f7f7f9"
-        ]
+          "#0a0c06",
+          "#25281f",
+          "#44473b",
+          "#646859",
+          "#878b7b",
+          "#acb0a2",
+          "#cfd3c7",
+          "#edf0e6"
+        ],
+        "purpose": "Fill of the row just taken."
       },
-      "surface-light": {
-        "role": "neutral",
-        "displayName": "Paper Surface",
-        "canonical": "#f7f7f9"
+      "copied-dark": {
+        "role": "secondary",
+        "displayName": "Copied Green (dark)",
+        "canonical": "#9ccf8f",
+        "tonalRamp": [
+          "#011000",
+          "#132e0c",
+          "#2d4f23",
+          "#48733c",
+          "#6a975f",
+          "#94bb8a",
+          "#bbdcb3",
+          "#ddf8d7"
+        ],
+        "purpose": "The Copied! confirmation."
+      },
+      "copied-light": {
+        "role": "secondary",
+        "displayName": "Copied Green (light)",
+        "canonical": "#166a2e",
+        "tonalRamp": [
+          "#001100",
+          "#00300e",
+          "#175226",
+          "#30773f",
+          "#559c61",
+          "#83bf8c",
+          "#afe0b5",
+          "#d4fad8"
+        ],
+        "purpose": "The Copied! confirmation."
+      },
+      "pause-dark": {
+        "role": "secondary",
+        "displayName": "Pause Amber (dark)",
+        "canonical": "#f0b84a",
+        "tonalRamp": [
+          "#190500",
+          "#3c1f00",
+          "#623c00",
+          "#8b5c00",
+          "#b17f02",
+          "#d1a757",
+          "#efcb8d",
+          "#ffebba"
+        ],
+        "purpose": "PAUSED indicator and Pill pause icon."
+      },
+      "pause-light": {
+        "role": "secondary",
+        "displayName": "Pause Amber (light)",
+        "canonical": "#7a5200",
+        "tonalRamp": [
+          "#160700",
+          "#382100",
+          "#5c3e07",
+          "#845e1f",
+          "#a98145",
+          "#caa876",
+          "#e9cca3",
+          "#ffebca"
+        ],
+        "purpose": "PAUSED indicator and Pill pause icon."
+      },
+      "pause-ground-dark": {
+        "role": "secondary",
+        "displayName": "Pause Ground (dark)",
+        "canonical": "#43361a",
+        "tonalRamp": [
+          "#100a02",
+          "#2d2515",
+          "#4e442e",
+          "#72644a",
+          "#95886c",
+          "#b9ad94",
+          "#dad0bb",
+          "#f6eedd"
+        ],
+        "purpose": "Tint behind the PAUSED indicator."
+      },
+      "pause-ground-light": {
+        "role": "secondary",
+        "displayName": "Pause Ground (light)",
+        "canonical": "#f6e2b0",
+        "tonalRamp": [
+          "#110a00",
+          "#2f250a",
+          "#514321",
+          "#75643a",
+          "#99885c",
+          "#bcad87",
+          "#ddd0b1",
+          "#f8eed5"
+        ],
+        "purpose": "Tint behind the PAUSED indicator."
+      },
+      "delete-dark": {
+        "role": "secondary",
+        "displayName": "Delete Red (dark)",
+        "canonical": "#ff8a7a",
+        "tonalRamp": [
+          "#220000",
+          "#4a0c08",
+          "#76261e",
+          "#a54136",
+          "#ce6658",
+          "#ed9184",
+          "#ffbaae",
+          "#ffddd3"
+        ],
+        "purpose": "Close icon on hover only."
+      },
+      "delete-light": {
+        "role": "secondary",
+        "displayName": "Delete Red (light)",
+        "canonical": "#9a2a1d",
+        "tonalRamp": [
+          "#250000",
+          "#500000",
+          "#7e1a11",
+          "#b03528",
+          "#d95b4b",
+          "#f88a7a",
+          "#ffb5a6",
+          "#ffd9cc"
+        ],
+        "purpose": "Close icon on hover only."
       }
     },
     "typographyMeta": {
       "title": {
         "displayName": "Title",
-        "purpose": "The Clip5 wordmark in the header."
+        "purpose": "The Clip5 label in the header."
       },
-      "body": {
-        "displayName": "Body",
-        "purpose": "Entry count and empty-state copy."
-      },
-      "entry": {
-        "displayName": "Entry",
-        "purpose": "Monospace card text, 2-line clamp."
-      },
-      "control": {
-        "displayName": "Control",
-        "purpose": "Buttons, Copied!, Notices."
+      "count": {
+        "displayName": "Count",
+        "purpose": "Entry count such as 8 entries."
       },
       "section": {
         "displayName": "Section",
-        "purpose": "Pins / Recents labels."
+        "purpose": "Uppercase PINS and RECENTS labels."
+      },
+      "section-fill": {
+        "displayName": "Section fill",
+        "purpose": "The n / 5 count, tabular numerals."
+      },
+      "plate": {
+        "displayName": "Plate",
+        "purpose": "Hook numeral inside its 24px plate."
+      },
+      "entry": {
+        "displayName": "Entry",
+        "purpose": "Monospace Entry text, clamped to 2 lines."
+      },
+      "hook-label": {
+        "displayName": "Hook label",
+        "purpose": "Empty and the first-run hint."
+      },
+      "control": {
+        "displayName": "Control",
+        "purpose": "Pause, Resume, Clear All."
+      },
+      "confirmation": {
+        "displayName": "Confirmation",
+        "purpose": "Copied! in the action rail."
       },
       "badge": {
         "displayName": "Badge",
-        "purpose": "PIN and PAUSED."
+        "purpose": "PAUSED indicator."
       }
     },
     "shadows": [],
-    "motion": [],
-    "breakpoints": []
+    "motion": [
+      {
+        "name": "rail-crossfade",
+        "value": "150ms crossfade",
+        "purpose": "The action rail swaps to Copied! in place (Gtk.StackTransitionType.CROSSFADE)."
+      },
+      {
+        "name": "confirmation-hold",
+        "value": "0.9s",
+        "purpose": "How long a row stays Taken with Copied! (CONFIRMATION_SECONDS); Notices last the same (NOTICE_SECONDS)."
+      }
+    ],
+    "breakpoints": [],
+    "layout": [
+      {
+        "name": "hud-width",
+        "value": "380px"
+      },
+      {
+        "name": "hook-row-height",
+        "value": "44px"
+      },
+      {
+        "name": "plate",
+        "value": "24px square, 12px before and 8px after"
+      },
+      {
+        "name": "action-rail",
+        "value": "56px, 6px end margin"
+      },
+      {
+        "name": "pause-button-width",
+        "value": "64px"
+      },
+      {
+        "name": "pill",
+        "value": "96x34px"
+      },
+      {
+        "name": "edge-margin",
+        "value": "16px"
+      }
+    ],
+    "focus": {
+      "ring": "1px solid #a59d90 (light #5b5449), offset -2px",
+      "applies": [
+        "hook-row",
+        "action-button",
+        "pause-button"
+      ]
+    }
   },
   "components": [
     {
-      "name": "Entry Card",
+      "name": "Hook Row (Recent)",
       "kind": "card",
-      "refersTo": "entry-card",
-      "description": "Click-anywhere Entry slip; click copies, Copied! shows inline.",
-      "html": "<div class=\"ds-card\" tabindex=\"0\"><span class=\"ds-card-text\">git log --oneline -n 20</span><span class=\"ds-copied\">Copied!</span><button class=\"ds-action\">Pin</button><button class=\"ds-action ds-delete\">×</button></div>",
-      "css": ".ds-card{font-family: system-ui, sans-serif;display:flex;align-items:center;gap:6px;width:350px;background:#242428;border:1px solid #34343a;border-radius:4px;padding:7px 9px;color:#f2f2f5;cursor:pointer}.ds-card:hover{background:#2e2e34;border-color:#4b4b55}.ds-card:focus-visible{outline:2px solid #4a7fa8;outline-offset:1px}.ds-card-text{flex:1;font-family:monospace;font-size:12px}.ds-copied{color:#8ed18e;font-size:11px;font-weight:700}.ds-action{background:transparent;border:none;color:#9a9aa6;font-size:11px;font-weight:600;padding:1px 5px;border-radius:3px;cursor:pointer}.ds-action:hover{background:#3a3a42;color:#fff}.ds-action:active{background:#4b4b55}.ds-delete:hover{color:#ff8a8a}"
+      "refersTo": "hook-row",
+      "description": "A Recents hook: brass-outline plate, monospace Entry, action rail. Even rows take the Board Stripe.",
+      "html": "<div class=\"ds-row ds-alt\" tabindex=\"0\"><span class=\"ds-plate \">2</span><span class=\"ds-text\">git rebase -i origin/main --autosquash</span><span class=\"ds-rail\"><button class=\"ds-act\" aria-label=\"Pin\"><svg width=\"16\" height=\"16\" viewBox=\"0 0 16 16\" fill=\"currentColor\"><path d=\"M9.5 1.5l5 5-1.4.9-2.1 2.1-.5 3-1.2 1.2-2.6-2.6-4.3 4.3-.7-.7 4.3-4.3-2.6-2.6 1.2-1.2 3-.5 2.1-2.1z\"/></svg></button><button class=\"ds-act ds-del\" aria-label=\"Delete\"><svg width=\"16\" height=\"16\" viewBox=\"0 0 16 16\" fill=\"currentColor\"><path d=\"M4.1 3.4L8 7.3l3.9-3.9.7.7L8.7 8l3.9 3.9-.7.7L8 8.7l-3.9 3.9-.7-.7L7.3 8 3.4 4.1z\"/></svg></button></span></div>",
+      "css": ".ds-row{font-family:system-ui,sans-serif;display:flex;align-items:center;box-sizing:border-box;width:380px;height:44px;background:#1f1d1a;color:#efe9df}.ds-row.ds-alt{background:#24221f}.ds-row:hover{background:#2c2925}.ds-row:focus-visible{outline:1px solid #a59d90;outline-offset:-2px}.ds-plate{box-sizing:border-box;width:24px;height:24px;margin:0 8px 0 12px;border:1px solid #c8a15a;border-radius:4px;color:#c8a15a;font-size:13px;font-weight:700;font-variant-numeric:tabular-nums;display:flex;align-items:center;justify-content:center;flex:none}.ds-text{flex:1;font-family:monospace;font-size:12px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}.ds-rail{width:56px;margin-right:8px;display:flex;justify-content:flex-end;flex:none}.ds-act{background:transparent;border:none;border-radius:4px;color:#968e80;min-width:22px;min-height:22px;padding:0 4px;display:flex;align-items:center;justify-content:center;cursor:pointer}.ds-act:hover{background:#3a3631;color:#efe9df}.ds-act:focus-visible{outline:1px solid #a59d90;outline-offset:-2px}.ds-act:active{background:#3a3631}.ds-act.ds-pinned{color:#6fb39c}.ds-act.ds-del:hover{color:#ff8a7a}"
     },
     {
-      "name": "Pin Card",
+      "name": "Hook Row (Pin)",
       "kind": "card",
-      "refersTo": "pin-card",
-      "description": "Entry card for a Pin: steel fill, steel border, PIN badge.",
-      "html": "<div class=\"ds-pin\" tabindex=\"0\"><span class=\"ds-pin-text\">kubectl get pods -A</span><span class=\"ds-badge\">PIN</span><button class=\"ds-action\">Unpin</button></div>",
-      "css": ".ds-pin{font-family: system-ui, sans-serif;display:flex;align-items:center;gap:6px;width:350px;background:#22303a;border:1px solid #4a7fa8;border-radius:4px;padding:7px 9px;color:#f2f2f5;cursor:pointer}.ds-pin:hover{background:#283a46;border-color:#5f9ac5}.ds-pin:focus-visible{outline:2px solid #7fb3d5;outline-offset:1px}.ds-pin-text{flex:1;font-family:monospace;font-size:12px}.ds-badge{color:#7fb3d5;font-size:9px;font-weight:700}.ds-action{background:transparent;border:none;color:#9a9aa6;font-size:11px;font-weight:600;padding:1px 5px;border-radius:3px;cursor:pointer}.ds-action:hover{background:#3a3a42;color:#fff}"
+      "refersTo": "plate-pin",
+      "description": "A pinned hook: brass-filled plate and a teal pin icon.",
+      "html": "<div class=\"ds-row\" tabindex=\"0\"><span class=\"ds-plate ds-pinplate\">1</span><span class=\"ds-text\">kubectl get pods -n payments --watch</span><span class=\"ds-rail\"><button class=\"ds-act ds-pinned\" aria-label=\"Pin\"><svg width=\"16\" height=\"16\" viewBox=\"0 0 16 16\" fill=\"currentColor\"><path d=\"M9.5 1.5l5 5-1.4.9-2.1 2.1-.5 3-1.2 1.2-2.6-2.6-4.3 4.3-.7-.7 4.3-4.3-2.6-2.6 1.2-1.2 3-.5 2.1-2.1z\"/></svg></button><button class=\"ds-act ds-del\" aria-label=\"Delete\"><svg width=\"16\" height=\"16\" viewBox=\"0 0 16 16\" fill=\"currentColor\"><path d=\"M4.1 3.4L8 7.3l3.9-3.9.7.7L8.7 8l3.9 3.9-.7.7L8 8.7l-3.9 3.9-.7-.7L7.3 8 3.4 4.1z\"/></svg></button></span></div>",
+      "css": ".ds-row{font-family:system-ui,sans-serif;display:flex;align-items:center;box-sizing:border-box;width:380px;height:44px;background:#1f1d1a;color:#efe9df}.ds-row.ds-alt{background:#24221f}.ds-row:hover{background:#2c2925}.ds-row:focus-visible{outline:1px solid #a59d90;outline-offset:-2px}.ds-plate{box-sizing:border-box;width:24px;height:24px;margin:0 8px 0 12px;border:1px solid #c8a15a;border-radius:4px;color:#c8a15a;font-size:13px;font-weight:700;font-variant-numeric:tabular-nums;display:flex;align-items:center;justify-content:center;flex:none}.ds-pinplate{background:#c8a15a;color:#1f1d1a}.ds-text{flex:1;font-family:monospace;font-size:12px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}.ds-rail{width:56px;margin-right:8px;display:flex;justify-content:flex-end;flex:none}.ds-act{background:transparent;border:none;border-radius:4px;color:#968e80;min-width:22px;min-height:22px;padding:0 4px;display:flex;align-items:center;justify-content:center;cursor:pointer}.ds-act:hover{background:#3a3631;color:#efe9df}.ds-act:focus-visible{outline:1px solid #a59d90;outline-offset:-2px}.ds-act:active{background:#3a3631}.ds-act.ds-pinned{color:#6fb39c}.ds-act.ds-del:hover{color:#ff8a7a}"
+    },
+    {
+      "name": "Hook Row (Taken)",
+      "kind": "card",
+      "refersTo": "hook-row-taken",
+      "description": "The row just taken: Taken Moss fill, plate inverted to ink, Copied! in the rail.",
+      "html": "<div class=\"ds-row ds-taken\" tabindex=\"0\"><span class=\"ds-plate\">3</span><span class=\"ds-text\">export AWS_PROFILE=staging-readonly</span><span class=\"ds-rail\"><span class=\"ds-copied\">Copied!</span></span></div>",
+      "css": ".ds-row{font-family:system-ui,sans-serif;display:flex;align-items:center;box-sizing:border-box;width:380px;height:44px;background:#1f1d1a;color:#efe9df}.ds-row.ds-alt{background:#24221f}.ds-row:hover{background:#2c2925}.ds-row:focus-visible{outline:1px solid #a59d90;outline-offset:-2px}.ds-plate{box-sizing:border-box;width:24px;height:24px;margin:0 8px 0 12px;border:1px solid #c8a15a;border-radius:4px;color:#c8a15a;font-size:13px;font-weight:700;font-variant-numeric:tabular-nums;display:flex;align-items:center;justify-content:center;flex:none}.ds-text{flex:1;font-family:monospace;font-size:12px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}.ds-row.ds-taken{background:#262a20}.ds-taken .ds-plate{background:#efe9df;border-color:#efe9df;color:#1f1d1a}.ds-rail{width:56px;margin-right:8px;display:flex;justify-content:flex-end}.ds-copied{color:#9ccf8f;font-size:11px;font-weight:700}"
+    },
+    {
+      "name": "Empty Hook",
+      "kind": "card",
+      "refersTo": "plate-empty",
+      "description": "An undrawn slot: dashed hollow plate and a quiet Empty label, same 44px height.",
+      "html": "<div class=\"ds-row\"><span class=\"ds-plate ds-hollow\">5</span><span class=\"ds-label\">Empty</span></div>",
+      "css": ".ds-row{font-family:system-ui,sans-serif;display:flex;align-items:center;box-sizing:border-box;width:380px;height:44px;background:#1f1d1a;color:#efe9df}.ds-row.ds-alt{background:#24221f}.ds-row:hover{background:#2c2925}.ds-row:focus-visible{outline:1px solid #a59d90;outline-offset:-2px}.ds-plate{box-sizing:border-box;width:24px;height:24px;margin:0 8px 0 12px;border:1px solid #c8a15a;border-radius:4px;color:#c8a15a;font-size:13px;font-weight:700;font-variant-numeric:tabular-nums;display:flex;align-items:center;justify-content:center;flex:none}.ds-plate.ds-hollow{border-style:dashed;border-color:#6e665a;color:#968e80}.ds-label{font-size:11px;color:#968e80}"
+    },
+    {
+      "name": "Section Label",
+      "kind": "custom",
+      "refersTo": "typography.section",
+      "description": "Uppercase label with its n / 5 fill count.",
+      "html": "<div class=\"ds-section\"><span class=\"ds-sec\">PINS</span><span class=\"ds-fill\">4 / 5</span></div>",
+      "css": ".ds-section{font-family:system-ui,sans-serif;display:flex;justify-content:space-between;width:380px;box-sizing:border-box;padding:9px 14px 5px;background:#1f1d1a}.ds-sec{color:#a59d90;font-size:10px;font-weight:700}.ds-fill{color:#968e80;font-size:10px;font-variant-numeric:tabular-nums}"
     },
     {
       "name": "Pause Button",
       "kind": "button",
       "refersTo": "pause-button",
-      "description": "The only bordered button; toggles Pause/Resume.",
+      "description": "The one bordered control; fixed 64px so Pause and Resume never shift the header.",
       "html": "<button class=\"ds-pause\">Pause</button>",
-      "css": ".ds-pause{font-family: system-ui, sans-serif;background:#2e2e34;border:1px solid #4b4b55;border-radius:4px;color:#f2f2f5;font-size:11px;font-weight:600;padding:1px 8px;cursor:pointer}.ds-pause:hover{background:#3a3a42;border-color:#5f5f6b}.ds-pause:focus-visible{outline:2px solid #4a7fa8;outline-offset:1px}.ds-pause:active{background:#4b4b55}"
-    },
-    {
-      "name": "Action Button",
-      "kind": "button",
-      "refersTo": "action-button",
-      "description": "Quiet borderless inline control: Pin, ×, collapse, Clear All.",
-      "html": "<button class=\"ds-act\">Clear All</button>",
-      "css": ".ds-act{font-family: system-ui, sans-serif;background:transparent;border:none;color:#9a9aa6;font-size:11px;font-weight:600;padding:1px 5px;border-radius:3px;cursor:pointer}.ds-act:hover{background:#3a3a42;color:#fff}.ds-act:focus-visible{outline:2px solid #4a7fa8}.ds-act:active{background:#4b4b55}"
+      "css": ".ds-pause{font-family:system-ui,sans-serif;width:64px;box-sizing:border-box;background:#2f2b27;border:1px solid #474139;border-radius:5px;color:#efe9df;font-size:11px;font-weight:600;padding:2px 9px;cursor:pointer}.ds-pause:hover{background:#2c2925;border-color:#a59d90}.ds-pause:focus-visible{outline:1px solid #a59d90;outline-offset:-2px}.ds-pause:active{background:#2c2925}"
     },
     {
       "name": "Paused Indicator",
       "kind": "chip",
       "refersTo": "paused-indicator",
-      "description": "Amber PAUSED chip in the header while recording is paused.",
+      "description": "Amber chip in the header while recording is paused.",
       "html": "<span class=\"ds-paused\">PAUSED</span>",
-      "css": ".ds-paused{font-family: system-ui, sans-serif;background:#4a3a10;color:#f5c451;border-radius:3px;font-size:9px;font-weight:700;padding:1px 6px}"
+      "css": ".ds-paused{font-family:system-ui,sans-serif;background:#43361a;color:#f0b84a;border-radius:3px;font-size:10px;font-weight:700;padding:1px 6px}"
     },
     {
-      "name": "Header",
-      "kind": "nav",
-      "refersTo": "surface",
-      "description": "Title, count, PAUSED chip, collapse and Pause; the row drags the HUD.",
-      "html": "<div class=\"ds-head\"><b class=\"ds-title\">Clip5</b><span class=\"ds-count\">7 entries</span><span class=\"ds-sp\"></span><button class=\"ds-act\">▾</button><button class=\"ds-pause\">Pause</button></div>",
-      "css": ".ds-head{font-family: system-ui, sans-serif;display:flex;align-items:center;gap:8px;width:350px;padding:14px;background:#1c1c1f;border:1px solid #34343a;border-radius:14px;color:#f2f2f5}.ds-title{font-size:13px;font-weight:700;color:#fff}.ds-count{font-size:12px;color:#a0a0a8}.ds-sp{flex:1}.ds-act{background:transparent;border:none;color:#9a9aa6;font-size:10px;padding:1px 5px;border-radius:3px;cursor:pointer}.ds-act:hover{background:#3a3a42;color:#fff}.ds-pause{background:#2e2e34;border:1px solid #4b4b55;border-radius:4px;color:#f2f2f5;font-size:11px;font-weight:600;padding:1px 8px;cursor:pointer}.ds-pause:hover{background:#3a3a42}.ds-pause:focus-visible,.ds-act:focus-visible{outline:2px solid #4a7fa8}"
+      "name": "Action Button",
+      "kind": "button",
+      "refersTo": "action-button",
+      "description": "Transparent flat icon button; Faint Ink, Edge fill on hover, red only for delete.",
+      "html": "<button class=\"ds-act\" aria-label=\"Pin\"><svg width=\"16\" height=\"16\" viewBox=\"0 0 16 16\" fill=\"currentColor\"><path d=\"M9.5 1.5l5 5-1.4.9-2.1 2.1-.5 3-1.2 1.2-2.6-2.6-4.3 4.3-.7-.7 4.3-4.3-2.6-2.6 1.2-1.2 3-.5 2.1-2.1z\"/></svg></button> <button class=\"ds-act ds-del\" aria-label=\"Delete\"><svg width=\"16\" height=\"16\" viewBox=\"0 0 16 16\" fill=\"currentColor\"><path d=\"M4.1 3.4L8 7.3l3.9-3.9.7.7L8.7 8l3.9 3.9-.7.7L8 8.7l-3.9 3.9-.7-.7L7.3 8 3.4 4.1z\"/></svg></button>",
+      "css": ".ds-rail{width:56px;margin-right:8px;display:flex;justify-content:flex-end;flex:none}.ds-act{background:transparent;border:none;border-radius:4px;color:#968e80;min-width:22px;min-height:22px;padding:0 4px;display:flex;align-items:center;justify-content:center;cursor:pointer}.ds-act:hover{background:#3a3631;color:#efe9df}.ds-act:focus-visible{outline:1px solid #a59d90;outline-offset:-2px}.ds-act:active{background:#3a3631}.ds-act.ds-pinned{color:#6fb39c}.ds-act.ds-del:hover{color:#ff8a7a}"
     },
     {
       "name": "Pill",
       "kind": "custom",
       "refersTo": "pill",
-      "description": "Collapsed HUD: glyph, monospace count, amber dot when paused. Click expands, drag moves.",
-      "html": "<div class=\"ds-pill\" tabindex=\"0\"><span class=\"ds-glyph\">▤</span><b class=\"ds-pc\">7</b><span class=\"ds-dot\">●</span></div>",
-      "css": ".ds-pill{font-family: system-ui, sans-serif;display:flex;align-items:center;justify-content:center;gap:6px;width:96px;height:34px;box-sizing:border-box;background:#242428;border:1px solid #34343a;border-radius:6px;cursor:grab}.ds-pill:hover{background:#2e2e34;border-color:#5f5f6b}.ds-pill:focus-visible{outline:2px solid #4a7fa8}.ds-glyph{color:#c9c9d1;font-size:13px}.ds-pc{color:#f2f2f5;font-family:monospace;font-size:12px}.ds-dot{color:#f5c451;font-size:10px}"
+      "description": "The collapsed HUD: paste icon, count on a small plate, pause icon when paused.",
+      "html": "<div class=\"ds-pill\" tabindex=\"0\"><span class=\"ds-glyph\"><svg width=\"16\" height=\"16\" viewBox=\"0 0 16 16\" fill=\"currentColor\"><path d=\"M5 2h6v2h2v10H3V4h2zm1 1v1h4V3zM4 5v8h8V5z\"/></svg></span><span class=\"ds-count\">8</span><span class=\"ds-pz\"><svg width=\"16\" height=\"16\" viewBox=\"0 0 16 16\" fill=\"currentColor\"><path d=\"M4 3h3v10H4zM9 3h3v10H9z\"/></svg></span></div>",
+      "css": ".ds-pill{font-family:system-ui,sans-serif;box-sizing:border-box;width:96px;height:34px;display:flex;align-items:center;justify-content:center;gap:6px;background:#1f1d1a;border:1px solid #3a3631;border-radius:8px;cursor:pointer}.ds-pill:hover{background:#2c2925;border-color:#474139}.ds-pill:focus-visible{outline:1px solid #a59d90;outline-offset:-2px}.ds-glyph{color:#a59d90;display:flex}.ds-count{box-sizing:border-box;width:22px;height:20px;border:1px solid #c8a15a;border-radius:4px;color:#c8a15a;font-size:13px;font-weight:700;font-variant-numeric:tabular-nums;display:flex;align-items:center;justify-content:center}.ds-pz{color:#f0b84a;display:flex}"
     }
   ],
   "narrative": {
-    "northStar": "The Instrument Panel",
-    "overview": "Clip5 is a gauge mounted at the edge of the desktop. You read it at a glance and touch it once, and it never asks to be looked at. Most of the panel is neutral graphite (or paper gray in light mode), and color is a signal, not decoration: steel blue means pinned, amber means paused or \"this didn't happen\", and green means copied. Anything that isn't telling you about state stays gray.\n\nThe panel sits above editors and terminals all day, so it is dense, flat and quiet. Depth comes from 1px hairlines and small steps in surface lightness, never from shadows or blur. Entry text is set in monospace because what developers copy (commands, tokens, IDs, paths) reads truest that way. Both schemes are hand-tuned pairs in `clip5/theme.py` and switch live with GNOME's color-scheme.\n\nRejected directions: glassy or blurred overlays, colorful branding or gradients, busy history-manager chrome (search, tabs, timestamps, thumbnails), and emoji or a playful tone.",
+    "northStar": "The Key Rack",
+    "overview": "Clip5 is a hotel key board mounted at the edge of the desktop: ten numbered hooks, five reserved for Pins and five that roll as Recents. You see at a glance which hooks hold a key, click the whole row to take one, and watch its plate invert to ink while \"Copied!\" appears in the rail. Every hook is always drawn, so the five-and-five limit is visible structure, not a rule you have to remember.\n\nThe material is warm graphite (warm bone in light mode) with warm off-white ink. The only chroma at rest is brass, and brass belongs to the hook numerals alone. Every other hue reports one state: patina teal for a pinned key, green for Copied!, amber for Pause, red for the moment before a delete. Pause and Notices never recolor the rack. Rows are separated by alternating board fills and 1px rules, not by boxes. Both schemes are hand-tuned pairs filled into one template in `clip5/theme_css.py` and switch live with GNOME's color-scheme.\n\nRejected directions: the category default of a dark rounded card list that hides its limits, glass or blurred overlays, gradients and shadows, colorful branding, and busy history-manager chrome (search, tabs, timestamps, thumbnails).",
     "keyCharacteristics": [
-      "Neutral graphite or paper surfaces, with color reserved for state.",
-      "Flat: hairline borders and tonal steps only, no shadows.",
-      "Monospace Entries and a small sans UI between 9 and 13px.",
-      "A fixed 380px width and at most ten cards, so the panel never scrolls.",
-      "Hand-paired dark and light stylesheets that follow the system scheme."
+      "Ten hooks always drawn: Pins above Recents, each section numbered 1 to 5, with an \"n / 5\" fill count in its label row.",
+      "Brass for numerals only; every other hue speaks for exactly one state.",
+      "Flat: alternating row fills and 1px rules, no card boxes, no shadows, gradients or glass.",
+      "Nothing moves under the pointer: fixed row heights, a fixed-width action rail, a fixed-width Pause button.",
+      "Monospace Entries clamped to 2 lines, system fonts only, native symbolic icons.",
+      "A fixed 380px width, so the panel never scrolls."
     ],
     "rules": [
       {
-        "name": "Signal-Only Rule",
-        "body": "A hue appears only when it reports state (pinned, paused, copied, about to delete). If an element is colored and you can't name the state it reports, it should be neutral.",
+        "name": "The Brass Numeral Rule",
+        "body": "Brass appears only on hook numerals. If brass is on anything that is not a number on a plate, it is wrong.",
         "section": "colors"
       },
       {
-        "name": "Paired Scheme Rule",
-        "body": "Every color exists as a hand-tuned dark and light pair. Never add a value to one stylesheet without its counterpart in the other.",
+        "name": "The One Hue, One State Rule",
+        "body": "Teal means Pinned, green means Copied!, amber means Paused, red means about to delete. A hue never reports a second state, and no state borrows another's hue.",
         "section": "colors"
       },
       {
-        "name": "Hairline Rule",
-        "body": "Separation comes from a 1px border or a single lightness step, never from `box-shadow`, blur or glow.",
+        "name": "The Still Rack Rule",
+        "body": "Pause and Notices never recolor the rack. Pause shows in the header indicator and the Pill icon; a Notice is plain ink text in the footer.",
+        "section": "colors"
+      },
+      {
+        "name": "The Paired Scheme Rule",
+        "body": "Every color is a named role with a hand-tuned dark and light value, filled into one template. Add a role to both palettes or to neither; an assert enforces it.",
+        "section": "colors"
+      },
+      {
+        "name": "The Rule and Stripe Rule",
+        "body": "Rows are separated by alternating fills and 1px rules, never by card boxes, borders per row, shadows or gaps of the desktop showing through.",
         "section": "elevation"
       }
     ],
     "dos": [
-      "**Do** keep color for state: Pin Steel, Pause Amber, Copied Green, and Delete Red on hover only.",
-      "**Do** add every new color to both `DARK_THEME_CSS` and `LIGHT_THEME_CSS` as a tuned pair.",
-      "**Do** set Entry text in `monospace` at 12px and clamp it to 2 lines.",
-      "**Do** show confirmation in place (the inline \"Copied!\") instead of moving or reordering cards.",
-      "**Do** use Glossary terms in UI copy: Entry, Pin, Recents, Pause, Clear All.",
-      "**Do** stay within GTK 3 CSS, which has no CSS variables, grid or transforms."
+      "**Do** reserve Hook Brass (`#c8a15a` / `#7a5819`) for hook numerals and keep Pins brass-filled, Recents brass-outlined and empty hooks dashed and hollow.",
+      "**Do** let each state keep its own hue: Patina Fob for Pin, Copied Green for Copied!, Pause Amber for Pause, Delete Red on delete hover only.",
+      "**Do** add every new color to both `DARK` and `LIGHT` in `clip5/theme_css.py` as a named role with a tuned pair.",
+      "**Do** keep all ten hooks drawn at 44px, with the action rail at 56px and the Pause button at 64px, so nothing moves under the pointer.",
+      "**Do** separate rows with alternating fills and 1px rules.",
+      "**Do** set Entry text in `monospace` 12px clamped to 2 lines, and show confirmation in place with \"Copied!\" in the rail.",
+      "**Do** use native symbolic icons and the GTK system font.",
+      "**Do** use Glossary terms in UI copy: Entry, Pin, Recents, Pause, Clear All, Notice, Copy-back.",
+      "**Do** stay within GTK 3 CSS: no variables, grid or transforms; the palette dict fills the template."
     ],
     "donts": [
-      "**Don't** add `box-shadow`, blur, glass effects, glows or gradients.",
-      "**Don't** add brand-colored surfaces or decorative accents.",
+      "**Don't** put brass on anything that is not a hook numeral.",
+      "**Don't** recolor the rack for Pause or Notices.",
+      "**Don't** wrap rows in card boxes, or add `box-shadow`, blur, glass, glows or gradients.",
+      "**Don't** let a row, rail or header change size on hover, click or state change.",
       "**Don't** add search bars, tabs, timestamps, thumbnails or scrolling lists. Clip5 is not a history manager.",
-      "**Don't** add emoji or playful illustration. The Pill's current 📋 glyph is a known exception and a candidate to replace with the symbolic icon `data/io.github.basemnassar11.Clip5-symbolic.svg`.",
-      "**Don't** grow the panel past 380px or its fixed limits of five Pins and five Recents."
+      "**Don't** raise the five Pins or five Recents limits in the layout, or hide empty hooks.",
+      "**Don't** bundle fonts or draw custom icon glyphs."
     ]
   }
 }

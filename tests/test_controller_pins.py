@@ -490,7 +490,7 @@ def test_copy_back_failure_exposes_an_error_and_recovers(
     harness.controller.copy_back("copy fail")
 
     state = harness.controller.snapshot()
-    assert state.notice == "Copy failed"
+    assert state.notice == constants.COPY_FAILED_NOTICE
     assert state.copied_text is None
 
     harness.clipboard.fail = False

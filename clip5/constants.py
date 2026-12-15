@@ -15,9 +15,9 @@ MAX_ENTRY_BYTES = 64 * 1024
 SAVE_DEBOUNCE_SECONDS = 0.25
 LOOP_GUARD_SECONDS = 2.0
 CONFIRMATION_SECONDS = 0.9
-NOTICE_SECONDS = 0.9
+NOTICE_SECONDS = 3.0  # long enough to read an error, not just glimpse it
 PIN_LIMIT_NOTICE = "Pin limit reached"
-COPY_FAILED_NOTICE = "Copy failed"
+COPY_FAILED_NOTICE = "Copy failed, click the Entry to try again"
 TOOLTIP_MAX_CHARS = 4096
 POSITION_SAVE_DEBOUNCE_MS = 400
 
