@@ -16,14 +16,13 @@ gi.require_version("Gdk", "3.0")
 gi.require_version("Pango", "1.0")
 gi.require_version("Gtk", "3.0")
 
-from gi.repository import Gdk, GLib, Gtk
+from gi.repository import Gdk, Gtk
 
 from . import constants
 from .hud_card import Action, EntryCard, _ignore_action, defer
 from .hud_pill import DragStart, PillView
 from .hud_presentation import (
     PAUSE_TOOLTIP,
-    PIN_LIMIT_NOTICE,
     CardView,
     HudPresentation,
     entry_count_label,
@@ -31,7 +30,6 @@ from .hud_presentation import (
 )
 from .models import HUDState
 
-NOTICE_MILLISECONDS = max(1, round(constants.CONFIRMATION_SECONDS * 1000))
 COLLAPSE_TOOLTIP = "Collapse to the pill"
 
 
@@ -73,7 +71,6 @@ class HudView(Gtk.Box):
         )
         self._on_collapse = on_collapse if on_collapse is not None else _ignore_request
         self._on_expand = on_expand if on_expand is not None else _ignore_request
-        self._notice_source: int | None = None
         self._pause_indicator = self._build_pause_indicator()
         self._pause_button = self._build_pause_button()
         self._collapse_button = self._build_collapse_button()
@@ -251,8 +248,8 @@ class HudView(Gtk.Box):
         self._clear_button.set_sensitive(shown.clear_enabled)
         self._pill.render(shown)
         self.apply_collapsed(shown.collapsed)
-        if shown.notice is not None:
-            self._show_notice(shown.notice)
+        self._notice.set_text(shown.notice or "")
+        self._notice.set_visible(shown.notice is not None)
 
     def _render_pause(self, shown: HudPresentation) -> None:
         if shown.paused == self._paused:
@@ -293,26 +290,10 @@ class HudView(Gtk.Box):
             card.set_confirmed(view.confirmed)
 
     def _request_pin(self, text: str) -> None:
-        defer(lambda: self._pin(text))
+        defer(lambda: self._on_pin(text))
 
     def _request_unpin(self, text: str) -> None:
         defer(lambda: self._on_unpin(text))
 
     def _request_delete(self, text: str) -> None:
         defer(lambda: self._on_delete(text))
-
-    def _pin(self, text: str) -> None:
-        if not self._on_pin(text):
-            self._show_notice(PIN_LIMIT_NOTICE)
-
-    def _show_notice(self, message: str) -> None:
-        self._notice.set_text(message)
-        self._notice.show()
-        if self._notice_source is not None:
-            GLib.source_remove(self._notice_source)
-        self._notice_source = GLib.timeout_add(NOTICE_MILLISECONDS, self._hide_notice)
-
-    def _hide_notice(self) -> bool:
-        self._notice_source = None
-        self._notice.hide()
-        return GLib.SOURCE_REMOVE

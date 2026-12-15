@@ -71,7 +71,7 @@ def present(state: HUDState) -> HudPresentation:
         pause_name="Resume clipboard recording" if paused else "Pause clipboard recording",
         pill_count=str(state.count),
         pill_name=", ".join(pill_parts),
-        notice=COPY_FAILED_NOTICE if state.copy_error else None,
+        notice=state.notice,
         collapsed=state.collapsed,
     )
 

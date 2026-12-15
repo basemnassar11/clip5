@@ -143,9 +143,9 @@ def test_pill_count_and_accessible_name() -> None:
     assert paused.pill_name == "Clip5, 2 entries, recording paused, click to expand, drag to move"
 
 
-def test_copy_failure_is_a_notice() -> None:
+def test_snapshot_notice_is_presented() -> None:
     assert present(HUDState()).notice is None
-    assert present(HUDState(copy_error=True)).notice == "Copy failed"
+    assert present(HUDState(notice="Copy failed")).notice == "Copy failed"
 
 
 @pytest.mark.parametrize(
