@@ -61,7 +61,7 @@ class GtkClipboardMonitor:
         self,
         _clipboard: Gtk.Clipboard,
         text: str | None,
-        user_data: object,
+        user_data: tuple[int, int],
     ) -> None:
         serial, attempt = user_data
         if serial != self._request_serial or self._on_text is None:

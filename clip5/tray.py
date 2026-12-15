@@ -139,7 +139,7 @@ class Clip5Tray:
         """Remove the indicator and release its menu."""
         if self._indicator is not None:
             try:
-                self._indicator.set_status(AppIndicator.IndicatorStatus.PASSIVE)
+                self._indicator.set_status(AppIndicator.IndicatorStatus.PASSIVE)  # pyright: ignore[reportOptionalMemberAccess] - an indicator implies AppIndicator loaded
             except Exception:  # noqa: BLE001 - shutdown must not fail
                 pass
             self._indicator = None

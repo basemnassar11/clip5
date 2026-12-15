@@ -234,7 +234,7 @@ class HudWindow(Gtk.Window):
             event,
             monitors=monitors,
             primary=primary,
-            size=self.get_size(),
+            size=self.get_size(),  # pyright: ignore[reportArgumentType] - stub types width/height as optional
             position=self._known_position(),
         )
         if outcome.move_to is not None:

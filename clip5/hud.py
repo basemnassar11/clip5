@@ -10,6 +10,8 @@ control swaps the expanded HUD for the Pill.
 
 from __future__ import annotations
 
+from typing import Any
+
 import gi
 
 gi.require_version("Gdk", "3.0")
@@ -240,10 +242,10 @@ class HudView(Gtk.Box):
         first_empty_label: str,
     ) -> None:
         """Rebuild a section's hooks only when what they hold has changed."""
-        keys: list[object] = [(n, view) for n, view in enumerate(views, start=1)]
+        keys: list[tuple[int, CardView | str]] = [(n, view) for n, view in enumerate(views, start=1)]
         for n in range(len(views) + 1, capacity + 1):
             keys.append((n, first_empty_label if n == 1 else EMPTY_HOOK_LABEL))
-        rows = container.get_children()
+        rows: list[Any] = container.get_children()  # EntryCard and EmptyHook rows
         if [row.key for row in rows] != keys:
             focused = next((i for i, row in enumerate(rows) if row.is_focus()), None)
             for row in rows:

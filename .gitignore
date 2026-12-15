@@ -6,3 +6,4 @@ __pycache__/
 .commandcode/
 .worktrees/
 .claude/worktrees/
+.venv-typecheck/

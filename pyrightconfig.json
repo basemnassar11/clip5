@@ -1,0 +1,5 @@
+{
+  "include": ["clip5"],
+  "pythonVersion": "3.12",
+  "reportMissingModuleSource": false
+}

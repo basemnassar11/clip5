@@ -23,7 +23,7 @@ from .hud_presentation import ROW_LINE_CHARS, CardView, entry_preview
 
 
 
-def defer(action: Callable[[], None]) -> None:
+def defer(action: Callable[[], object]) -> None:
     """Run an action once the current GTK event has been dispatched.
 
     Card controls rebuild the card list, and a card must not be destroyed while

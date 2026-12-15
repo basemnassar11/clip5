@@ -62,6 +62,7 @@ class Archive:
 
     def record(self, text: str, now: float) -> None:
         connection = self._connect(create=True)
+        assert connection is not None  # create=True always connects or raises
         with connection:
             connection.execute(
                 "INSERT INTO records (text, first_seen, last_seen, count) VALUES (?, ?, ?, 1) "

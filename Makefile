@@ -1,6 +1,6 @@
 PREFIX ?= $(HOME)/.local
 
-.PHONY: hooks lint install install-autostart install-shortcut install-all uninstall purge test check canary
+.PHONY: typecheck hooks lint install install-autostart install-shortcut install-all uninstall purge test check canary
 
 install:
 	PREFIX="$(PREFIX)" ./install.sh
@@ -22,6 +22,9 @@ purge:
 
 test:
 	python3 -m pytest -q
+
+typecheck:
+	scripts/typecheck.sh
 
 check:
 	bash scripts/check-env.sh

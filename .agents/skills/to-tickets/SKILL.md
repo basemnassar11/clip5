@@ -74,6 +74,8 @@ Do NOT close or modify any parent issue.
 
 **Blocked by:** the numbers/titles of the tickets that gate this one, or "None (can start immediately)".
 
+**Spec lines:** the spec's own sentences this ticket implements, quoted verbatim (omit when there is no spec).
+
 **Status:** ready-for-agent
 
 - [ ] Acceptance criterion 1
@@ -90,6 +92,10 @@ The parent issue's title followed by its reference on the tracker.
 ## What to build
 
 The end-to-end behaviour this ticket makes work, from the user's perspective, not layer-by-layer implementation.
+
+## Spec lines
+
+The parent spec's sentences (user stories, implementation decisions) this ticket implements, quoted verbatim, never paraphrased: the implementer builds against these words. Omit when there is no spec.
 
 ## Acceptance criteria
 
