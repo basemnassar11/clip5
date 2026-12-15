@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import signal
 import sys
 import time
 from collections.abc import Callable
@@ -18,6 +19,7 @@ from .config import Config, ConfigStore
 from .controller import ClipController
 from .engine import HistoryEngine
 from .gtk_clipboard import GtkClipboardMonitor, GtkClipboardWriter
+from .storage import HistoryStore
 from .window import HudWindow
 
 
@@ -41,6 +43,7 @@ class Clip5Application(Gtk.Application):
         self._controller: ClipController | None = None
         self._config_store = ConfigStore()
         self._config = Config()
+        self._signal_sources: dict[int, int] = {}
 
     def do_startup(self) -> None:  # noqa: N802 - GTK vfunc name
         Gtk.Application.do_startup(self)
@@ -48,6 +51,7 @@ class Clip5Application(Gtk.Application):
         GLib.set_application_name(constants.APP_NAME)
         self._config = self._config_store.load()
         self._controller = self._build_controller()
+        self._install_signal_handlers()
 
     def _build_controller(self) -> ClipController:
         return ClipController(
@@ -57,7 +61,31 @@ class Clip5Application(Gtk.Application):
             gate=CaptureGate(),
             loop_guard=LoopGuard(clock=time.monotonic),
             schedule=_schedule,
+            store=HistoryStore(),
         )
+
+    def _install_signal_handlers(self) -> None:
+        for signum in (signal.SIGINT, signal.SIGTERM):
+            source = GLib.unix_signal_add(
+                GLib.PRIORITY_DEFAULT,
+                signum,
+                self._on_termination_signal,
+                signum,
+            )
+            if source:
+                self._signal_sources[signum] = source
+
+    def _remove_signal_handlers(self) -> None:
+        sources = list(self._signal_sources.values())
+        self._signal_sources.clear()
+        for source in sources:
+            GLib.source_remove(source)
+
+    def _on_termination_signal(self, signum: int) -> bool:
+        self._signal_sources.pop(signum, None)
+        self._remove_signal_handlers()
+        self.quit()
+        return GLib.SOURCE_REMOVE
 
     def do_activate(self) -> None:  # noqa: N802 - GTK vfunc name
         if self._controller is None:
@@ -77,6 +105,7 @@ class Clip5Application(Gtk.Application):
     def do_shutdown(self) -> None:  # noqa: N802 - GTK vfunc name
         if self._window is not None:
             self._window.flush_position()
+        self._remove_signal_handlers()
         if self._controller is not None:
             self._controller.stop()
         Gtk.Application.do_shutdown(self)

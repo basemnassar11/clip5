@@ -2,13 +2,15 @@
 
 The ClipController is Clip5's only automated application seam. Tests drive it
 through a fake clipboard monitor and a fake clipboard writer, with a fake clock
-injected into the real Capture gate, Loop Guard, and history engine.
+injected into the real Capture gate, Loop Guard, history engine, and the real
+HistoryStore rooted in a temporary data directory.
 """
 
 from __future__ import annotations
 
 from collections.abc import Callable
 from dataclasses import dataclass, field
+from pathlib import Path
 
 import pytest
 
@@ -16,6 +18,7 @@ from clip5.capture import CaptureGate, LoopGuard
 from clip5.controller import ClipController
 from clip5.engine import HistoryEngine
 from clip5.models import HUDState
+from clip5.storage import HistoryStore
 
 
 class FakeClock:
@@ -63,12 +66,46 @@ class FakeClipboard:
         self.writes.append(text)
 
 
+class FakeScheduler:
+    """Deterministic stand-in for GLib.timeout_add without sleeping."""
+
+    def __init__(self, clock: FakeClock) -> None:
+        self._clock = clock
+        self.delays: list[float] = []
+        self._tasks: list[tuple[float, Callable[[], None]]] = []
+
+    def __call__(self, delay: float, callback: Callable[[], None]) -> object:
+        self.delays.append(delay)
+        task = (self._clock.now + delay, callback)
+        self._tasks.append(task)
+        return task
+
+    @property
+    def pending(self) -> int:
+        return len(self._tasks)
+
+    def advance(self, seconds: float) -> None:
+        target = self._clock.now + seconds
+        while True:
+            due = [task for task in self._tasks if task[0] <= target]
+            if not due:
+                break
+            task = min(due, key=lambda item: item[0])
+            self._tasks.remove(task)
+            self._clock.now = max(self._clock.now, task[0])
+            task[1]()
+        if self._clock.now < target:
+            self._clock.now = target
+
+
 @dataclass
 class ControllerHarness:
     controller: ClipController
     monitor: FakeMonitor
     clipboard: FakeClipboard
     clock: FakeClock
+    scheduler: FakeScheduler
+    store: HistoryStore
     states: list[HUDState] = field(default_factory=list)
 
 
@@ -88,28 +125,53 @@ def clipboard() -> FakeClipboard:
 
 
 @pytest.fixture
+def history_path(tmp_path: Path) -> Path:
+    return tmp_path / "clip5" / "history.json"
+
+
+@pytest.fixture
+def store(history_path: Path) -> HistoryStore:
+    return HistoryStore(history_path)
+
+
+@pytest.fixture
+def scheduler(clock: FakeClock) -> FakeScheduler:
+    return FakeScheduler(clock)
+
+
+@pytest.fixture
 def make_controller(
     clock: FakeClock,
     monitor: FakeMonitor,
     clipboard: FakeClipboard,
+    store: HistoryStore,
+    scheduler: FakeScheduler,
 ) -> Callable[..., ControllerHarness]:
     def factory(
         *,
         capacity: int = 5,
         loop_window_seconds: float = 2.0,
+        history_store: HistoryStore | None = None,
+        scheduler_override: FakeScheduler | None = None,
     ) -> ControllerHarness:
+        active_store = history_store if history_store is not None else store
+        active_scheduler = scheduler_override if scheduler_override is not None else scheduler
         controller = ClipController(
             monitor=monitor,
             clipboard=clipboard,
             engine=HistoryEngine(capacity=capacity, clock=clock),
             gate=CaptureGate(),
             loop_guard=LoopGuard(window_seconds=loop_window_seconds, clock=clock),
+            schedule=active_scheduler,
+            store=active_store,
         )
         harness = ControllerHarness(
             controller=controller,
             monitor=monitor,
             clipboard=clipboard,
             clock=clock,
+            scheduler=active_scheduler,
+            store=active_store,
         )
         controller.subscribe(harness.states.append)
         controller.start()
