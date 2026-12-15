@@ -21,7 +21,7 @@ gi.require_version("Gtk", "3.0")
 from gi.repository import Gio, GLib, Gtk
 
 from . import __version__, constants
-from .cli import Command, CommandLineError, parse_command
+from .cli import Command, CommandLineError, apply_command, parse_command
 from .config import Config, ConfigStore
 from .controller import ClipController
 from .gtk_clipboard import GtkClipboardMonitor, GtkClipboardWriter
@@ -151,18 +151,7 @@ class Clip5Application(Gtk.Application):
         if controller is None:
             return
         self._ensure_running()
-        if command is Command.SHOW:
-            controller.show()
-        elif command is Command.HIDE:
-            controller.hide()
-        elif command is Command.TOGGLE:
-            controller.toggle_visible()
-        elif command is Command.PAUSE:
-            controller.pause()
-        elif command is Command.RESUME:
-            controller.resume()
-        elif command is Command.CLEAR:
-            controller.clear_all()
+        apply_command(controller, command)
 
     def do_activate(self) -> None:  # noqa: N802 - GTK vfunc name
         if self._controller is None:
@@ -176,16 +165,8 @@ class Clip5Application(Gtk.Application):
             raise RuntimeError("the controller was not started")
         if self._window is None:
             self._window = HudWindow(
+                self._controller,
                 application=self,
-                on_copy_back=self._controller.copy_back,
-                on_toggle_pause=self._controller.toggle_pause,
-                on_pin=self._controller.pin,
-                on_unpin=self._controller.unpin,
-                on_delete=self._controller.delete,
-                on_clear_all=self._controller.clear_all,
-                on_hide=self._controller.hide,
-                on_collapse=self._controller.collapse,
-                on_expand=self._controller.expand,
                 initial_position=self._config.position,
                 on_position_changed=self._remember_position,
             )
@@ -194,11 +175,7 @@ class Clip5Application(Gtk.Application):
         self._controller.start()
         if self._tray is None:
             self._tray = Clip5Tray(
-                on_show=self._controller.show,
-                on_hide=self._controller.hide,
-                on_pause=self._controller.pause,
-                on_resume=self._controller.resume,
-                on_clear=self._controller.clear_all,
+                self._controller,
                 on_quit=self.quit,
                 log=self._log,
             )

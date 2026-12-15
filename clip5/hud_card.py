@@ -13,16 +13,10 @@ gi.require_version("Gtk", "3.0")
 from gi.repository import Gdk, GLib, Gtk, Pango
 
 from . import constants
+from .controller import ClipController
 from .hud_presentation import CardView
 
 CARD_TEXT_MAX_CHARS = 36
-
-Action = Callable[[str], object]
-
-
-def _ignore_action(_text: str) -> bool:
-    return True
-
 
 def defer(action: Callable[[], None]) -> None:
     """Run an action once the current GTK event has been dispatched.
@@ -44,19 +38,12 @@ class EntryCard(Gtk.EventBox):
     def __init__(
         self,
         view: CardView,
-        *,
-        on_copy_back: Callable[[str], None],
-        on_pin: Action | None = None,
-        on_unpin: Action | None = None,
-        on_delete: Action | None = None,
+        controller: ClipController,
     ) -> None:
         super().__init__()
         self._view = view
         pinned = view.pinned
-        self._on_copy_back = on_copy_back
-        self._on_pin = on_pin if on_pin is not None else _ignore_action
-        self._on_unpin = on_unpin if on_unpin is not None else _ignore_action
-        self._on_delete = on_delete if on_delete is not None else _ignore_action
+        self._controller = controller
 
         context = self.get_style_context()
         context.add_class("clip5-card")
@@ -140,22 +127,26 @@ class EntryCard(Gtk.EventBox):
         return button
 
     def _toggle_pin(self) -> None:
-        action = self._on_unpin if self._view.pinned else self._on_pin
-        action(self._view.text)
+        text = self._view.text
+        if self._view.pinned:
+            defer(lambda: self._controller.unpin(text))
+        else:
+            defer(lambda: self._controller.pin(text))
 
     def _delete(self) -> None:
-        self._on_delete(self._view.text)
+        text = self._view.text
+        defer(lambda: self._controller.delete(text))
 
     def _on_button_release(self, _widget: Gtk.Widget, event: object) -> bool:
         button = getattr(event, "button", 0)
         if button != 1:
             return False
-        self._on_copy_back(self._view.text)
+        self._controller.copy_back(self._view.text)
         return True
 
     def _on_key_press(self, _widget: Gtk.Widget, event: object) -> bool:
         keyval = getattr(event, "keyval", 0)
         if keyval in (0xFF0D, 0xFF8D, 0x20):
-            self._on_copy_back(self._view.text)
+            self._controller.copy_back(self._view.text)
             return True
         return False

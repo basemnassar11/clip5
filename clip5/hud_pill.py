@@ -17,6 +17,8 @@ gi.require_version("Gtk", "3.0")
 from gi.repository import Gdk, Gtk
 
 from . import constants
+from .controller import ClipController
+from .hud_card import defer
 from .hud_presentation import HudPresentation, exceeds_drag_threshold, present
 from .models import HUDState
 
@@ -31,12 +33,12 @@ class PillView(Gtk.EventBox):
 
     def __init__(
         self,
+        controller: ClipController,
         *,
-        on_expand: Callable[[], None],
         on_drag_start: DragStart | None = None,
     ) -> None:
         super().__init__()
-        self._on_expand = on_expand
+        self._controller = controller
         self._on_drag_start = on_drag_start
         self._press_root: tuple[float, float] | None = None
         self._press_time = 0
@@ -117,5 +119,5 @@ class PillView(Gtk.EventBox):
         self._press_root = None
         self._dragging = False
         if pressed and not dragging:
-            self._on_expand()
+            defer(self._controller.expand)
         return True

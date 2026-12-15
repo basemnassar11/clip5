@@ -8,8 +8,6 @@ notice, and the header's collapse control swaps the expanded HUD for the Pill.
 
 from __future__ import annotations
 
-from collections.abc import Callable
-
 import gi
 
 gi.require_version("Gdk", "3.0")
@@ -19,7 +17,8 @@ gi.require_version("Gtk", "3.0")
 from gi.repository import Gdk, Gtk
 
 from . import constants
-from .hud_card import Action, EntryCard, _ignore_action, defer
+from .controller import ClipController
+from .hud_card import EntryCard, defer
 from .hud_pill import DragStart, PillView
 from .hud_presentation import (
     PAUSE_TOOLTIP,
@@ -33,44 +32,18 @@ from .models import HUDState
 COLLAPSE_TOOLTIP = "Collapse to the pill"
 
 
-def _ignore_toggle_pause() -> None:
-    return None
-
-
-def _ignore_request() -> None:
-    return None
-
-
 class HudView(Gtk.Box):
     """The HUD body rendered from a HUDState snapshot."""
 
     def __init__(
         self,
-        on_copy_back: Callable[[str], None],
+        controller: ClipController,
         *,
         on_drag_start: DragStart | None = None,
-        on_toggle_pause: Callable[[], None] | None = None,
-        on_pin: Action | None = None,
-        on_unpin: Action | None = None,
-        on_delete: Action | None = None,
-        on_clear_all: Callable[[], None] | None = None,
-        on_collapse: Callable[[], None] | None = None,
-        on_expand: Callable[[], None] | None = None,
     ) -> None:
         super().__init__(orientation=Gtk.Orientation.VERTICAL, spacing=0)
-        self._on_copy_back = on_copy_back
-        self._on_toggle_pause = (
-            on_toggle_pause if on_toggle_pause is not None else _ignore_toggle_pause
-        )
+        self._controller = controller
         self._paused = False
-        self._on_pin = on_pin if on_pin is not None else _ignore_action
-        self._on_unpin = on_unpin if on_unpin is not None else _ignore_action
-        self._on_delete = on_delete if on_delete is not None else _ignore_action
-        self._on_clear_all = (
-            on_clear_all if on_clear_all is not None else _ignore_request
-        )
-        self._on_collapse = on_collapse if on_collapse is not None else _ignore_request
-        self._on_expand = on_expand if on_expand is not None else _ignore_request
         self._pause_indicator = self._build_pause_indicator()
         self._pause_button = self._build_pause_button()
         self._collapse_button = self._build_collapse_button()
@@ -107,7 +80,7 @@ class HudView(Gtk.Box):
         )
         self._body.pack_start(self._build_footer(), False, False, 0)
 
-        self._pill = PillView(on_expand=self._request_expand, on_drag_start=on_drag_start)
+        self._pill = PillView(controller, on_drag_start=on_drag_start)
         self._pill.set_no_show_all(True)
         self.pack_start(self._body, True, True, 0)
         self.pack_start(self._pill, False, False, 0)
@@ -117,9 +90,6 @@ class HudView(Gtk.Box):
         """Show the Pill or the expanded HUD, as the snapshot says."""
         self._body.set_visible(not collapsed)
         self._pill.set_visible(collapsed)
-
-    def _request_expand(self) -> None:
-        defer(self._on_expand)
 
     def _build_pause_indicator(self) -> Gtk.Label:
         indicator = Gtk.Label(label="PAUSED")
@@ -140,7 +110,7 @@ class HudView(Gtk.Box):
         return button
 
     def _on_pause_clicked(self, _button: Gtk.Button) -> None:
-        self._on_toggle_pause()
+        self._controller.toggle_pause()
 
     def _build_collapse_button(self) -> Gtk.Button:
         button = Gtk.Button(label="▾")
@@ -151,7 +121,7 @@ class HudView(Gtk.Box):
         context = button.get_style_context()
         context.add_class("clip5-action")
         context.add_class("clip5-collapse")
-        button.connect("clicked", lambda _button: defer(self._on_collapse))
+        button.connect("clicked", lambda _button: defer(self._controller.collapse))
         return button
 
     def _build_header(
@@ -223,7 +193,7 @@ class HudView(Gtk.Box):
         context = button.get_style_context()
         context.add_class("clip5-action")
         context.add_class("clip5-clear")
-        button.connect("clicked", lambda _button: defer(self._on_clear_all))
+        button.connect("clicked", lambda _button: defer(self._controller.clear_all))
         return button
 
     def _build_footer(self) -> Gtk.Box:
@@ -276,24 +246,9 @@ class HudView(Gtk.Box):
             for card in cards:
                 card.destroy()
             for view in views:
-                card = EntryCard(
-                    view,
-                    on_copy_back=self._on_copy_back,
-                    on_pin=self._request_pin,
-                    on_unpin=self._request_unpin,
-                    on_delete=self._request_delete,
-                )
+                card = EntryCard(view, self._controller)
                 container.pack_start(card, False, False, 0)
                 card.show_all()
             cards = container.get_children()
         for card, view in zip(cards, views):
             card.set_confirmed(view.confirmed)
-
-    def _request_pin(self, text: str) -> None:
-        defer(lambda: self._on_pin(text))
-
-    def _request_unpin(self, text: str) -> None:
-        defer(lambda: self._on_unpin(text))
-
-    def _request_delete(self, text: str) -> None:
-        defer(lambda: self._on_delete(text))
