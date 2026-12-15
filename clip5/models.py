@@ -11,6 +11,7 @@ class Entry:
 
     text: str
     captured_at: float
+    pinned_at: float | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -29,6 +30,7 @@ class HUDState:
     pins: tuple[Entry, ...] = ()
     paused: bool = False
     copied_text: str | None = None
+    copy_error: bool = False
     visible: bool = True
 
     @property

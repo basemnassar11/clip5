@@ -266,7 +266,7 @@ def test_captures_are_saved_after_the_debounce_window(
         delay == pytest.approx(constants.SAVE_DEBOUNCE_SECONDS)
         for delay in harness.scheduler.delays
     )
-    assert constants.SAVE_DEBOUNCE_SECONDS == pytest.approx(0.3, abs=0.05)
+    assert constants.SAVE_DEBOUNCE_SECONDS == pytest.approx(0.25, abs=0.01)
 
     harness.scheduler.advance(constants.SAVE_DEBOUNCE_SECONDS - 0.01)
     assert not history_path.exists()

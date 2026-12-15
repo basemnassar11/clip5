@@ -27,6 +27,18 @@ window.clip5-hud {
     color: #f2f2f5;
 }
 
+window.clip5-hud.clip5-transparent {
+    background-color: transparent;
+    background-image: none;
+    border: none;
+}
+
+window.clip5-hud .clip5-surface {
+    background-color: #1c1c1f;
+    border: 1px solid #34343a;
+    border-radius: 14px;
+}
+
 window.clip5-hud .clip5-header {
     background-color: transparent;
 }
@@ -208,6 +220,18 @@ window.clip5-hud {
     border: 1px solid #d5d5dc;
     border-radius: 0;
     color: #1c1c1f;
+}
+
+window.clip5-hud.clip5-transparent {
+    background-color: transparent;
+    background-image: none;
+    border: none;
+}
+
+window.clip5-hud .clip5-surface {
+    background-color: #f7f7f9;
+    border: 1px solid #d5d5dc;
+    border-radius: 14px;
 }
 
 window.clip5-hud .clip5-header {

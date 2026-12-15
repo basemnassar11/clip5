@@ -56,6 +56,7 @@ find "$PKG_DIR" -name '*.pyc' -delete
 
 cat > "$LAUNCHER" <<EOF
 #!/usr/bin/env bash
+export GDK_BACKEND=x11
 export PYTHONPATH="$APP_ROOT\${PYTHONPATH:+:\$PYTHONPATH}"
 exec python3 -m clip5 "\$@"
 EOF

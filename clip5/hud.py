@@ -86,6 +86,7 @@ class EntryCard(Gtk.EventBox):
         on_pin: Action | None = None,
         on_unpin: Action | None = None,
         on_delete: Action | None = None,
+        pin_limit_reached: bool = False,
     ) -> None:
         super().__init__()
         self._text = entry.text
@@ -125,16 +126,16 @@ class EntryCard(Gtk.EventBox):
             False,
             0,
         )
-        row.pack_end(
-            self._action_button(
-                "Unpin" if pinned else "Pin",
-                "Unpin this entry" if pinned else "Pin this entry",
-                self._toggle_pin,
-            ),
-            False,
-            False,
-            0,
+        pin_button = self._action_button(
+            "Unpin" if pinned else "Pin",
+            "Unpin this entry" if pinned else "Pin this entry",
+            self._toggle_pin,
         )
+        if not pinned and pin_limit_reached:
+            pin_button.set_sensitive(False)
+            pin_button.set_tooltip_text("Pin limit reached")
+            pin_button.get_accessible().set_name("Pin limit reached")
+        row.pack_end(pin_button, False, False, 0)
         row.pack_end(self._confirmation, False, False, 0)
         self.add(row)
 
@@ -520,12 +521,14 @@ class HudView(Gtk.Box):
     def render(self, state: HUDState) -> None:
         self._count.set_text(entry_count_label(state.count))
         self._render_pause(state.paused)
+        pin_limit_reached = len(state.pins) >= constants.PINS_CAPACITY
         self._sync_cards(self._pins_box, state.pins, pinned=True, copied_text=state.copied_text)
         self._sync_cards(
             self._recents_box,
             state.recents,
             pinned=False,
             copied_text=state.copied_text,
+            pin_limit_reached=pin_limit_reached,
         )
         self._set_section_visible(self._pins_label, self._pins_box, visible=bool(state.pins))
         self._set_section_visible(
@@ -536,6 +539,8 @@ class HudView(Gtk.Box):
         self._empty.set_visible(state.count == 0)
         self._clear_button.set_sensitive(state.count > 0)
         self._pill.render(state)
+        if state.copy_error:
+            self._show_notice("Copy failed")
 
 
     def _render_pause(self, paused: bool) -> None:
@@ -568,6 +573,7 @@ class HudView(Gtk.Box):
         *,
         pinned: bool,
         copied_text: str | None,
+        pin_limit_reached: bool = False,
     ) -> None:
         cards = container.get_children()
         if [card.text for card in cards] != [entry.text for entry in entries]:
@@ -581,6 +587,7 @@ class HudView(Gtk.Box):
                     on_pin=self._request_pin,
                     on_unpin=self._request_unpin,
                     on_delete=self._request_delete,
+                    pin_limit_reached=pin_limit_reached,
                 )
                 container.pack_start(card, False, False, 0)
                 card.show_all()

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import time
 from collections.abc import Callable, Iterable
+from dataclasses import replace
 
 from . import constants
 from .models import Entry
@@ -30,15 +31,14 @@ class HistoryEngine:
         self._recents: list[Entry] = []
         self._pins: list[Entry] = []
 
-    def capture(self, text: str) -> Entry:
-        pinned = _find(self._pins, text)
-        if pinned is not None:
-            return pinned
+    def capture(self, text: str) -> bool:
+        if _find(self._pins, text) is not None:
+            return False
         self._recents = [entry for entry in self._recents if entry.text != text]
         entry = Entry(text=text, captured_at=self._clock())
         self._recents.insert(0, entry)
         del self._recents[self._capacity :]
-        return entry
+        return True
 
     def pin(self, text: str) -> bool:
         """Move a Recent into Pins; refuse at the Pin Limit or when unknown."""
@@ -47,7 +47,8 @@ class HistoryEngine:
         index = _index(self._recents, text)
         if index is None or len(self._pins) >= self._pin_capacity:
             return False
-        self._pins.insert(0, self._recents.pop(index))
+        entry = replace(self._recents.pop(index), pinned_at=self._clock())
+        self._pins.insert(0, entry)
         return True
 
     def unpin(self, text: str) -> bool:
@@ -55,7 +56,7 @@ class HistoryEngine:
         index = _index(self._pins, text)
         if index is None:
             return False
-        entry = self._pins.pop(index)
+        entry = replace(self._pins.pop(index), pinned_at=None)
         self._recents = [item for item in self._recents if item.text != text]
         self._recents.insert(0, entry)
         del self._recents[self._capacity :]
@@ -78,9 +79,15 @@ class HistoryEngine:
 
     def restore(self, recents: Iterable[Entry] = (), pins: Iterable[Entry] = ()) -> None:
         """Replace the history with sanitized entries, newest first."""
-        self._pins = _unique(pins)[: self._pin_capacity]
+        self._pins = [
+            replace(entry, pinned_at=entry.pinned_at if entry.pinned_at is not None else entry.captured_at)
+            for entry in _unique(pins)[: self._pin_capacity]
+        ]
         pinned_text = {entry.text for entry in self._pins}
-        self._recents = _unique(recents, excluded=pinned_text)[: self._capacity]
+        self._recents = [
+            replace(entry, pinned_at=None)
+            for entry in _unique(recents, excluded=pinned_text)[: self._capacity]
+        ]
 
     def entries(self) -> tuple[Entry, ...]:
         return tuple(self._recents)

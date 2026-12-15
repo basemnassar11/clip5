@@ -86,9 +86,16 @@ class HudWindow(Gtk.Window):
             on_clear_all=on_clear_all,
             on_collapsed_changed=self._on_collapsed_changed,
         )
+        self._surface = Gtk.EventBox()
+        self._surface.add(self._view)
         self._theme = ThemeController(self)
         self._configure_window()
-        self.add(self._view)
+        self._rgba = self._enable_rgba()
+        self._surface.set_visible_window(self._rgba)
+        if self._rgba:
+            self.get_style_context().add_class("clip5-transparent")
+            self._surface.get_style_context().add_class("clip5-surface")
+        self.add(self._surface)
         self._theme.start()
         self._watch_display()
         self.connect("map-event", self._on_map_event)
@@ -112,6 +119,17 @@ class HudWindow(Gtk.Window):
         self.set_accept_focus(True)
         self.set_focus_on_map(False)
         self.get_style_context().add_class("clip5-hud")
+
+    def _enable_rgba(self) -> bool:
+        self.set_app_paintable(True)
+        screen = Gdk.Screen.get_default()
+        if screen is None or not screen.is_composited():
+            return False
+        visual = screen.get_rgba_visual()
+        if visual is None:
+            return False
+        self.set_visual(visual)
+        return True
 
     def render(self, state: HUDState) -> None:
         """Render a snapshot and follow the controller's visibility."""
