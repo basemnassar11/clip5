@@ -25,6 +25,7 @@ from .cli import Command, CommandLineError, apply_command, parse_command
 from .config import Config, ConfigStore
 from .controller import ClipController
 from .gtk_clipboard import GtkClipboardMonitor, GtkClipboardWriter
+from .integrations import Integrations, for_system
 from .logging import ApplicationLog, create_log
 from .storage import HistoryStore
 from .tray import Clip5Tray
@@ -57,6 +58,7 @@ class Clip5Application(Gtk.Application):
         self._window: HudWindow | None = None
         self._controller: ClipController | None = None
         self._tray: Clip5Tray | None = None
+        self._integrations: Integrations = for_system()
         self._config_store = ConfigStore()
         self._config = Config()
         self._signal_sources: dict[int, int] = {}
@@ -176,6 +178,7 @@ class Clip5Application(Gtk.Application):
         if self._tray is None:
             self._tray = Clip5Tray(
                 self._controller,
+                integrations=self._integrations,
                 on_quit=self.quit,
                 log=self._log,
             )
