@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=Clip5
+GenericName=Clipboard History
+Comment=Floating clipboard history HUD
+Exec=@EXEC@
+TryExec=@EXEC@
+Icon=io.github.basemnassar11.Clip5
+Terminal=false
+Categories=Utility;
+Keywords=clipboard;history;copy;paste;
+StartupNotify=false
