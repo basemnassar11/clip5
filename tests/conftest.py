@@ -2,8 +2,9 @@
 
 The ClipController is Clip5's only automated application seam. Tests drive it
 through a fake clipboard monitor and a fake clipboard writer, with a fake clock
-injected into the real Capture gate, Loop Guard, history engine, and the real
-HistoryStore rooted in a temporary data directory.
+with the real HistoryStore rooted in a temporary data directory and two separate
+fake clocks: a wall clock (Entry times) and a monotonic clock (Loop Guard window
+and the scheduler).
 """
 
 from __future__ import annotations
@@ -14,17 +15,14 @@ from pathlib import Path
 
 import pytest
 
-from clip5.capture import CaptureGate, LoopGuard
 from clip5.config import Config
 from clip5.controller import ClipController
-from clip5.engine import HistoryEngine
 from clip5.models import HUDState
-from clip5.sensitive import SensitiveFilter
 from clip5.storage import HistoryStore
 
 
 class FakeClock:
-    """Deterministic monotonic clock used by the Loop Guard and the engine."""
+    """Deterministic clock; one instance each stands in for wall and monotonic time."""
 
     def __init__(self, now: float = 1_000.0) -> None:
         self.now = now
@@ -109,15 +107,20 @@ class ControllerHarness:
     monitor: FakeMonitor
     clipboard: FakeClipboard
     clock: FakeClock
+    monotonic: FakeClock
     scheduler: FakeScheduler
     store: HistoryStore
-    filter: SensitiveFilter
     states: list[HUDState] = field(default_factory=list)
 
 
 @pytest.fixture
 def clock() -> FakeClock:
     return FakeClock()
+
+
+@pytest.fixture
+def monotonic() -> FakeClock:
+    return FakeClock(now=50.0)
 
 
 @pytest.fixture
@@ -141,13 +144,14 @@ def store(history_path: Path) -> HistoryStore:
 
 
 @pytest.fixture
-def scheduler(clock: FakeClock) -> FakeScheduler:
-    return FakeScheduler(clock)
+def scheduler(monotonic: FakeClock) -> FakeScheduler:
+    return FakeScheduler(monotonic)
 
 
 @pytest.fixture
 def make_controller(
     clock: FakeClock,
+    monotonic: FakeClock,
     monitor: FakeMonitor,
     clipboard: FakeClipboard,
     store: HistoryStore,
@@ -155,8 +159,6 @@ def make_controller(
 ) -> Callable[..., ControllerHarness]:
     def factory(
         *,
-        capacity: int = 5,
-        loop_window_seconds: float = 2.0,
         history_store: HistoryStore | None = None,
         scheduler_override: FakeScheduler | None = None,
         config: Config | None = None,
@@ -165,29 +167,24 @@ def make_controller(
         active_store = history_store if history_store is not None else store
         active_scheduler = scheduler_override if scheduler_override is not None else scheduler
         active_config = config if config is not None else Config()
-        active_filter = SensitiveFilter(
-            enabled=active_config.sensitive_filter_enabled,
-            patterns=active_config.filter_patterns,
-        )
         controller = ClipController(
             monitor=monitor,
             clipboard=clipboard,
-            engine=HistoryEngine(capacity=capacity, clock=clock),
-            gate=CaptureGate(),
-            loop_guard=LoopGuard(window_seconds=loop_window_seconds, clock=clock),
-            filter=active_filter,
-            schedule=active_scheduler,
             store=active_store,
+            schedule=active_scheduler,
             event_log=event_log,
+            config=active_config,
+            wall_clock=clock,
+            monotonic_clock=monotonic,
         )
         harness = ControllerHarness(
             controller=controller,
             monitor=monitor,
             clipboard=clipboard,
             clock=clock,
+            monotonic=monotonic,
             scheduler=active_scheduler,
             store=active_store,
-            filter=active_filter,
         )
         controller.subscribe(harness.states.append)
         controller.start()

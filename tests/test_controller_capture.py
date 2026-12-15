@@ -193,12 +193,30 @@ def test_loop_guard_expires_so_a_later_intentional_copy_is_captured(
     harness.controller.copy_back("make build")
 
     harness.clock.advance(2.1)
+    harness.monotonic.advance(2.1)
     harness.monitor.emit("make build")
 
     (entry,) = harness.controller.snapshot().recents
     assert entry.text == "make build"
     assert entry.captured_at == harness.clock.now
     assert entry.captured_at > original.captured_at
+
+
+def test_entry_times_follow_the_wall_clock_and_loop_guard_the_monotonic_clock(
+    make_controller: Callable[..., ControllerHarness],
+) -> None:
+    harness = make_controller()
+    harness.monitor.emit("make build")
+    harness.controller.copy_back("make build")
+
+    harness.clock.advance(3600.0)  # wall clock jumps; the Loop Guard must not notice
+    harness.monitor.emit("make build")
+    assert harness.controller.snapshot().recents[0].captured_at == 1000.0
+
+    harness.controller.copy_back("make build")
+    harness.monotonic.advance(2.1)  # monotonic time passes; wall time stands still
+    harness.monitor.emit("make build")
+    assert harness.controller.snapshot().recents[0].captured_at == harness.clock.now
 
 
 def test_capturing_existing_text_promotes_it_to_the_front_without_duplicating(

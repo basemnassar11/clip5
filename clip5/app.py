@@ -22,14 +22,11 @@ gi.require_version("Gtk", "3.0")
 from gi.repository import Gio, GLib, Gtk
 
 from . import __version__, autostart, constants, shortcuts
-from .capture import CaptureGate, LoopGuard
 from .cli import Command, CommandLineError, parse_command
 from .config import Config, ConfigStore
 from .controller import ClipController
-from .engine import HistoryEngine
 from .gtk_clipboard import GtkClipboardMonitor, GtkClipboardWriter
 from .logging import ApplicationLog, create_log
-from .sensitive import SensitiveFilter
 from .storage import HistoryStore
 from .tray import Clip5Tray
 from .window import HudWindow
@@ -63,7 +60,6 @@ class Clip5Application(Gtk.Application):
         self._tray: Clip5Tray | None = None
         self._config_store = ConfigStore()
         self._config = Config()
-        self._sensitive_filter = SensitiveFilter()
         self._signal_sources: dict[int, int] = {}
         self._log: ApplicationLog = create_log()
         self._holding = False
@@ -73,12 +69,8 @@ class Clip5Application(Gtk.Application):
         GLib.set_prgname("clip5")
         GLib.set_application_name(constants.APP_NAME)
         self._config = self._config_store.load()
-        self._sensitive_filter = SensitiveFilter(
-            enabled=self._config.sensitive_filter_enabled,
-            patterns=self._config.filter_patterns,
-        )
-        self._warn_about_invalid_filter_patterns()
         self._controller = self._build_controller()
+        self._warn_about_invalid_filter_patterns(self._controller.invalid_filter_pattern_count)
         self._install_signal_handlers()
         self.hold()
         self._holding = True
@@ -88,20 +80,18 @@ class Clip5Application(Gtk.Application):
         return ClipController(
             monitor=GtkClipboardMonitor(),
             clipboard=GtkClipboardWriter(),
-            engine=HistoryEngine(clock=time.time),
-            gate=CaptureGate(),
-            loop_guard=LoopGuard(clock=time.monotonic),
-            filter=self._sensitive_filter,
-            schedule=_schedule,
             store=HistoryStore(),
+            schedule=_schedule,
             event_log=self._log_decision,
+            config=self._config,
+            wall_clock=time.time,
+            monotonic_clock=time.monotonic,
         )
 
     def _log_decision(self, event: str) -> None:
         self._log.info("decision", event)
 
-    def _warn_about_invalid_filter_patterns(self) -> None:
-        count = self._sensitive_filter.invalid_pattern_count
+    def _warn_about_invalid_filter_patterns(self, count: int) -> None:
         if count == 0:
             return
         noun = "pattern" if count == 1 else "patterns"
