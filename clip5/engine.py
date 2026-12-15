@@ -7,7 +7,7 @@ from collections.abc import Callable, Iterable
 from dataclasses import replace
 
 from . import constants
-from .models import Entry
+from .models import CaptureResult, Entry, PinResult
 
 
 class HistoryEngine:
@@ -31,25 +31,29 @@ class HistoryEngine:
         self._recents: list[Entry] = []
         self._pins: list[Entry] = []
 
-    def capture(self, text: str) -> bool:
+    def capture(self, text: str) -> CaptureResult:
+        """Add text as the newest Recent and report what happened."""
         if _find(self._pins, text) is not None:
-            return False
+            return CaptureResult.DUPLICATE_OF_PIN
+        known = _index(self._recents, text) is not None
         self._recents = [entry for entry in self._recents if entry.text != text]
         entry = Entry(text=text, captured_at=self._clock())
         self._recents.insert(0, entry)
         del self._recents[self._capacity :]
-        return True
+        return CaptureResult.PROMOTED if known else CaptureResult.CAPTURED
 
-    def pin(self, text: str) -> bool:
+    def pin(self, text: str) -> PinResult:
         """Move a Recent into Pins; refuse at the Pin Limit or when unknown."""
         if _find(self._pins, text) is not None:
-            return True
+            return PinResult.PINNED
         index = _index(self._recents, text)
-        if index is None or len(self._pins) >= self._pin_capacity:
-            return False
+        if index is None:
+            return PinResult.UNKNOWN
+        if self.pin_limit_reached:
+            return PinResult.PIN_LIMIT
         entry = replace(self._recents.pop(index), pinned_at=self._clock())
         self._pins.insert(0, entry)
-        return True
+        return PinResult.PINNED
 
     def unpin(self, text: str) -> bool:
         """Return a Pin to the front of Recents, evicting the oldest if full."""
@@ -88,6 +92,11 @@ class HistoryEngine:
             replace(entry, pinned_at=None)
             for entry in _unique(recents, excluded=pinned_text)[: self._capacity]
         ]
+
+    @property
+    def pin_limit_reached(self) -> bool:
+        """Whether the Pin Limit is reached, so another Pin would be refused."""
+        return len(self._pins) >= self._pin_capacity
 
     def entries(self) -> tuple[Entry, ...]:
         return tuple(self._recents)

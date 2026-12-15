@@ -12,9 +12,10 @@ from collections.abc import Callable
 from typing import TypeAlias
 
 from . import constants
-from .capture import CaptureGate, ClipboardMonitor, ClipboardWriter, LoopGuard
+from .capture import Capture, ClipboardMonitor, ClipboardWriter, LoopGuard, OutcomeKind
+from .config import Config
 from .engine import HistoryEngine
-from .models import HUDState
+from .models import HUDState, PinResult
 from .sensitive import SensitiveFilter
 from .storage import HistoryStore
 
@@ -29,32 +30,44 @@ class ClipController:
         *,
         monitor: ClipboardMonitor,
         clipboard: ClipboardWriter,
-        engine: HistoryEngine,
-        gate: CaptureGate | None = None,
-        loop_guard: LoopGuard | None = None,
-        filter: SensitiveFilter | None = None,
-        schedule: Scheduler | None = None,
-        store: HistoryStore | None = None,
-        event_log: Callable[[str], None] | None = None,
+        store: HistoryStore,
+        schedule: Scheduler,
+        event_log: Callable[[str], None] | None,
+        config: Config,
+        wall_clock: Callable[[], float],
+        monotonic_clock: Callable[[], float],
     ) -> None:
+        """Take only real adapters, configuration and two clocks.
+
+        The wall clock stamps Entries; the monotonic clock times the Loop Guard
+        window. The in-process parts are built here, not injected.
+        """
         self._monitor = monitor
         self._clipboard = clipboard
-        self._engine = engine
-        self._gate = gate if gate is not None else CaptureGate()
-        self._loop_guard = loop_guard if loop_guard is not None else LoopGuard()
-        self._filter = filter if filter is not None else SensitiveFilter()
+        self._engine = HistoryEngine(clock=wall_clock)
+        self._filter = SensitiveFilter(
+            enabled=config.sensitive_filter_enabled,
+            patterns=config.filter_patterns,
+        )
+        self._capture = Capture(self._engine, self._filter, LoopGuard(clock=monotonic_clock))
         self._schedule = schedule
         self._store = store
         self._event_log = event_log
         self._listeners: list[Callable[[HUDState], None]] = []
         self._copied_text: str | None = None
-        self._copy_error = False
+        self._notice: str | None = None
+        self._notice_serial = 0
         self._visible = False
+        self._collapsed = False
         self._paused = False
         self._started = False
         self._confirmation_serial = 0
         self._history_dirty = False
         self._save_serial = 0
+
+    @property
+    def invalid_filter_pattern_count(self) -> int:
+        return self._filter.invalid_pattern_count
 
     def start(self) -> None:
         if self._started:
@@ -116,22 +129,32 @@ class ClipController:
         else:
             self.show()
 
-    def on_clipboard_text(self, payload: object) -> None:
-        if self._paused:
-            return self._record("capture-skipped:pause")
-        if not isinstance(payload, str) or not self._gate.accepts(payload):
-            return self._record("capture-skipped:gate")
-        if self._filter.is_sensitive(payload):
-            return self._record("capture-skipped:sensitive-filter")
-        if self._loop_guard.suppresses(payload):
-            return self._record("capture-skipped:loop-guard")
-        if not self._engine.capture(payload):
+    def collapse(self) -> None:
+        """Swap the HUD for the Pill; the choice lasts for the session."""
+        self._set_collapsed(True)
+
+    def expand(self) -> None:
+        """Swap the Pill for the expanded HUD."""
+        self._set_collapsed(False)
+
+    def _set_collapsed(self, collapsed: bool) -> None:
+        if collapsed == self._collapsed:
             return
+        self._collapsed = collapsed
+        self._notify()
+
+    def on_clipboard_text(self, payload: object) -> None:
+        outcome = self._capture.decide(payload, paused=self._paused)
+        if outcome.kind is OutcomeKind.SKIPPED:
+            return self._record(f"capture-skipped:{outcome.reason}")
         self._history_changed()
 
     def pin(self, text: str) -> bool:
         """Protect an Entry from eviction, reporting whether the Pin was taken."""
-        if not self._engine.pin(text):
+        result = self._engine.pin(text)
+        if result is PinResult.PIN_LIMIT:
+            self._set_notice(constants.PIN_LIMIT_NOTICE)
+        if result is not PinResult.PINNED:
             return False
         self._history_changed()
         return True
@@ -156,17 +179,15 @@ class ClipController:
             self._history_changed()
 
     def copy_back(self, text: str) -> None:
-        self._loop_guard.record(text)
+        self._capture.arm(text)
         try:
             self._clipboard.write_text(text)
         except Exception:
+            self._capture.disarm()
             self._copied_text = None
-            self._copy_error = True
-            if self._schedule is not None:
-                self._schedule(constants.CONFIRMATION_SECONDS, self._clear_copy_error)
-            self._notify()
+            self._set_notice(constants.COPY_FAILED_NOTICE)
             return
-        self._copy_error = False
+        self._clear_notice(notify=False)  # the notification below covers it
         self._copied_text = text
         self._confirmation_serial += 1
         serial = self._confirmation_serial
@@ -178,7 +199,7 @@ class ClipController:
         self._notify()
 
     def clear_confirmation(self) -> None:
-        self._copy_error = False
+        self._clear_notice()
         self._expire_confirmation(self._confirmation_serial)
 
     def snapshot(self) -> HUDState:
@@ -187,8 +208,10 @@ class ClipController:
             pins=self._engine.pins(),
             paused=self._paused,
             copied_text=self._copied_text,
-            copy_error=self._copy_error,
+            notice=self._notice,
             visible=self._visible,
+            pin_limit_reached=self._engine.pin_limit_reached,
+            collapsed=self._collapsed,
         )
 
     def subscribe(self, listener: Callable[[HUDState], None]) -> Callable[[], None]:
@@ -248,10 +271,26 @@ class ClipController:
         self._copied_text = None
         self._notify()
 
-    def _clear_copy_error(self) -> None:
-        if not self._copy_error:
+    def _set_notice(self, text: str) -> None:
+        """Show a Notice; the serial keeps an older timer from clearing a newer one."""
+        self._notice = text
+        self._notice_serial += 1
+        serial = self._notice_serial
+        self._schedule(constants.NOTICE_SECONDS, lambda: self._expire_notice(serial))
+        self._notify()
+
+    def _clear_notice(self, *, notify: bool = True) -> None:
+        if self._notice is None:
             return
-        self._copy_error = False
+        self._notice = None
+        self._notice_serial += 1  # an older timer must not clear a later Notice
+        if notify:
+            self._notify()
+
+    def _expire_notice(self, serial: int) -> None:
+        if serial != self._notice_serial or self._notice is None:
+            return
+        self._notice = None
         self._notify()
 
     def _record(self, event: str) -> None:

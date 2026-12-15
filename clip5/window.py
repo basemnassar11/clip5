@@ -23,6 +23,7 @@ gi.require_version("Gtk", "3.0")
 from gi.repository import Gdk, GLib, Gtk
 
 from . import constants
+from .controller import ClipController
 from .hud import HudView
 from .models import HUDState
 from .theme import ThemeController
@@ -48,14 +49,9 @@ class HudWindow(Gtk.Window):
 
     def __init__(
         self,
+        controller: ClipController,
         application: Gtk.Application | None = None,
-        on_copy_back: Callable[[str], None] | None = None,
-        on_toggle_pause: Callable[[], None] | None = None,
         *,
-        on_pin: Callable[[str], bool] | None = None,
-        on_unpin: Callable[[str], bool] | None = None,
-        on_delete: Callable[[str], bool] | None = None,
-        on_clear_all: Callable[[], None] | None = None,
         initial_position: tuple[int, int] | None = None,
         on_position_changed: Callable[[int, int], None] | None = None,
     ) -> None:
@@ -69,23 +65,15 @@ class HudWindow(Gtk.Window):
         self._current_position = initial_position
         self._last_saved_position = initial_position
         self._on_position_changed = on_position_changed
+        self._controller = controller
+        self._collapsed = False
         self._clamp_source: int | None = None
         self._position_save_source: int | None = None
         self._display: Gdk.Display | None = None
         self._display_handlers: list[int] = []
         self._monitor_handlers: list[tuple[Gdk.Monitor, int]] = []
 
-        self._on_copy_back = on_copy_back if on_copy_back is not None else self._ignore_copy_back
-        self._view = HudView(
-            self._on_copy_back,
-            on_drag_start=self._begin_move_drag,
-            on_toggle_pause=on_toggle_pause,
-            on_pin=on_pin,
-            on_unpin=on_unpin,
-            on_delete=on_delete,
-            on_clear_all=on_clear_all,
-            on_collapsed_changed=self._on_collapsed_changed,
-        )
+        self._view = HudView(controller, on_drag_start=self._begin_move_drag)
         self._surface = Gtk.EventBox()
         self._surface.add(self._view)
         self._theme = ThemeController(self)
@@ -101,11 +89,8 @@ class HudWindow(Gtk.Window):
         self.connect("map-event", self._on_map_event)
         self.connect("size-allocate", self._on_size_allocate)
         self.connect("configure-event", self._on_configure_event)
+        self.connect("delete-event", self._on_delete_event)
         self.connect("destroy", self._on_destroy)
-
-    @staticmethod
-    def _ignore_copy_back(_text: str) -> None:
-        return None
 
     def _configure_window(self) -> None:
         self.set_default_size(constants.HUD_WIDTH, -1)
@@ -134,6 +119,9 @@ class HudWindow(Gtk.Window):
     def render(self, state: HUDState) -> None:
         """Render a snapshot and follow the controller's visibility."""
         self._view.render(state)
+        if state.collapsed != self._collapsed:
+            self._collapsed = state.collapsed
+            self._resize_for_mode(state.collapsed)
         self._sync_visibility(state.visible)
         self._schedule_clamp()
 
@@ -148,14 +136,10 @@ class HudWindow(Gtk.Window):
     def show_hud(self) -> None:
         """Show the HUD and place it at the saved or default position."""
         self.show_all()
-        self._view.apply_collapsed()
-        self._resize_for_mode(self._view.is_collapsed)
+        self._view.apply_collapsed(self._collapsed)
+        self._resize_for_mode(self._collapsed)
         self.present()
         self._place_if_needed()
-
-    def _on_collapsed_changed(self, collapsed: bool) -> None:
-        self._resize_for_mode(collapsed)
-        self._schedule_clamp()
 
     def _resize_for_mode(self, collapsed: bool) -> None:
         if collapsed:
@@ -227,6 +211,11 @@ class HudWindow(Gtk.Window):
         self._current_position = (event.x, event.y)
         self._schedule_position_save()
         return False
+
+    def _on_delete_event(self, _widget: Gtk.Widget, _event: Gdk.Event) -> bool:
+        """Turn a window-manager close (Alt+F4) into a hide request, never a destroy."""
+        self._controller.hide()
+        return True
 
     def _on_destroy(self, _widget: Gtk.Widget) -> None:
         for source in (self._clamp_source, self._position_save_source):

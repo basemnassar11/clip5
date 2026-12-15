@@ -9,13 +9,15 @@ therefore routes its command to the primary instance and exits.
 from __future__ import annotations
 
 import argparse
-import shlex
 import sys
 from collections.abc import Sequence
 from enum import StrEnum
-from typing import NoReturn
+from typing import TYPE_CHECKING, NoReturn
 
 from . import __version__, backend
+
+if TYPE_CHECKING:
+    from .controller import ClipController
 
 
 class Command(StrEnum):
@@ -43,6 +45,18 @@ COMMAND_HELP: dict[Command, str] = {
     Command.CLEAR: "remove every Entry from Pins and Recents",
     Command.QUIT: "flush history, release the HUD, and exit",
 }
+
+
+def apply_command(controller: ClipController, command: Command) -> None:
+    """Perform ``command`` on the controller. Quit is the application's, not the controller's."""
+    {
+        Command.SHOW: controller.show,
+        Command.HIDE: controller.hide,
+        Command.TOGGLE: controller.toggle_visible,
+        Command.PAUSE: controller.pause,
+        Command.RESUME: controller.resume,
+        Command.CLEAR: controller.clear_all,
+    }[command]()
 
 
 class CommandLineError(Exception):
@@ -160,22 +174,20 @@ def _installer_action(arguments: Sequence[str]) -> str | None:
 
 
 def _run_installer(action: str) -> int:
-    from . import autostart, shortcuts
+    from . import autostart, integrations, shortcuts
 
-    launcher = autostart.installed_launcher()
     try:
         if action == "install-shortcut":
-            command = shlex.join([launcher, "--toggle"])
-            shortcuts.install(command)
+            integrations.install_shortcut()
             print(
-                f"clip5: installed {shortcuts.DISPLAY_BINDING} -> {launcher} --toggle"
+                f"clip5: installed {shortcuts.DISPLAY_BINDING} -> "
+                f"{integrations.shortcut_command()}"
             )
         elif action == "uninstall-shortcut":
             shortcuts.uninstall()
             print(f"clip5: removed the {shortcuts.DISPLAY_BINDING} keybinding")
         elif action == "install-autostart":
-            path = autostart.install(launcher)
-            print(f"clip5: installed autostart entry {path}")
+            print(f"clip5: installed autostart entry {integrations.install_autostart()}")
         elif action == "uninstall-autostart":
             autostart.uninstall()
             print("clip5: removed the autostart entry")
