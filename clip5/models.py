@@ -14,6 +14,14 @@ class Entry:
 
 
 @dataclass(frozen=True, slots=True)
+class HistoryData:
+    """One sanitized history document: Pins and Recents, newest first."""
+
+    recents: tuple[Entry, ...] = ()
+    pins: tuple[Entry, ...] = ()
+
+
+@dataclass(frozen=True, slots=True)
 class HUDState:
     """Everything the HUD needs to render one moment of Clip5."""
 

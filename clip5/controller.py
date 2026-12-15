@@ -1,8 +1,9 @@
 """The ClipController application service.
 
 This is Clip5's single automated seam: clipboard text enters through an
-injected monitor, Copy-back leaves through an injected writer, and callers
-observe only the HUD snapshot and subscriber notifications.
+injected monitor, Copy-back leaves through an injected writer, history is
+restored and saved through an injected store, and callers observe only the HUD
+snapshot and subscriber notifications.
 """
 
 from __future__ import annotations
@@ -14,12 +15,13 @@ from . import constants
 from .capture import CaptureGate, ClipboardMonitor, ClipboardWriter, LoopGuard
 from .engine import HistoryEngine
 from .models import HUDState
+from .storage import HistoryStore
 
 Scheduler: TypeAlias = Callable[[float, Callable[[], None]], object]
 
 
 class ClipController:
-    """Coordinates capture, Copy-back, the Loop Guard, and HUD state."""
+    """Coordinates capture, Copy-back, the Loop Guard, persistence, and HUD state."""
 
     def __init__(
         self,
@@ -30,6 +32,7 @@ class ClipController:
         gate: CaptureGate | None = None,
         loop_guard: LoopGuard | None = None,
         schedule: Scheduler | None = None,
+        store: HistoryStore | None = None,
     ) -> None:
         self._monitor = monitor
         self._clipboard = clipboard
@@ -37,23 +40,33 @@ class ClipController:
         self._gate = gate if gate is not None else CaptureGate()
         self._loop_guard = loop_guard if loop_guard is not None else LoopGuard()
         self._schedule = schedule
+        self._store = store
         self._listeners: list[Callable[[HUDState], None]] = []
         self._copied_text: str | None = None
         self._visible = True
         self._started = False
         self._confirmation_serial = 0
+        self._history_dirty = False
+        self._save_serial = 0
 
     def start(self) -> None:
         if self._started:
             return
+        restored = self._restore_history()
         self._monitor.start(self.on_clipboard_text)
         self._started = True
+        if restored:
+            self._notify()
 
     def stop(self) -> None:
-        if not self._started:
-            return
-        self._monitor.stop()
-        self._started = False
+        if self._started:
+            self._monitor.stop()
+            self._started = False
+        self.flush()
+
+    def flush(self) -> None:
+        """Write pending history immediately."""
+        self._save_now()
 
     def on_clipboard_text(self, payload: object) -> None:
         if not isinstance(payload, str) or not self._gate.accepts(payload):
@@ -61,6 +74,8 @@ class ClipController:
         if self._loop_guard.suppresses(payload):
             return
         self._engine.capture(payload)
+        self._history_dirty = True
+        self._schedule_save()
         self._notify()
 
     def copy_back(self, text: str) -> None:
@@ -98,6 +113,41 @@ class ClipController:
                 pass
 
         return unsubscribe
+
+    def _restore_history(self) -> bool:
+        if self._store is None:
+            return False
+        history = self._store.load()
+        self._engine.restore(history.recents, history.pins)
+        return bool(history.recents or history.pins)
+
+    def _schedule_save(self) -> None:
+        if self._store is None:
+            return
+        if self._schedule is None:
+            self._save_now()
+            return
+        self._save_serial += 1
+        serial = self._save_serial
+        self._schedule(
+            constants.SAVE_DEBOUNCE_SECONDS,
+            lambda: self._debounced_save(serial),
+        )
+
+    def _debounced_save(self, serial: int) -> None:
+        if serial != self._save_serial:
+            return
+        self._save_now()
+
+    def _save_now(self) -> None:
+        self._save_serial += 1
+        if self._store is None or not self._history_dirty:
+            return
+        try:
+            self._store.save(self._engine.entries(), self._engine.pins())
+        except OSError:
+            return
+        self._history_dirty = False
 
     def _expire_confirmation(self, serial: int) -> None:
         if serial != self._confirmation_serial or self._copied_text is None:
