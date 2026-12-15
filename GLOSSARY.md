@@ -47,6 +47,10 @@ _Avoid_: Blacklist, blocklist, denylist, scrubber
 The always-on-top floating window that displays **Pins** and **Recents**.
 _Avoid_: Widget, overlay, popup
 
+**Notice**:
+A short-lived message on the **HUD** explaining why a user action did not take effect, such as reaching the **Pin Limit** or a failed **Copy-back**.
+_Avoid_: Toast, alert, banner, error message
+
 **Pill**:
 The collapsed form of the **HUD**, showing a compact handle and the number of **Entries**.
 _Avoid_: Mini-mode, collapsed window, dock
