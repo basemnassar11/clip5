@@ -19,6 +19,10 @@ DISPLAY_ENV = "DISPLAY"
 class BackendError(RuntimeError):
     """Clip5 cannot run on the X11 GDK backend in this environment."""
 
+    def __init__(self, message: str, reason: str) -> None:
+        super().__init__(message)
+        self.reason = reason
+
 
 def _requested_backends(environ: MutableMapping[str, str]) -> list[str]:
     return [part.strip().lower() for part in environ.get(BACKEND_ENV, "").split(",") if part.strip()]
@@ -35,7 +39,8 @@ def validate_backend(environ: MutableMapping[str, str] | None = None) -> None:
             f"native Wayland is not supported (GDK_BACKEND={requested_value}). "
             "Clip5 runs on the X11 GDK backend through XWayland so its HUD can stay "
             "above other windows and follow the clipboard. "
-            "Unset GDK_BACKEND or set GDK_BACKEND=x11 and start Clip5 again."
+            "Unset GDK_BACKEND or set GDK_BACKEND=x11 and start Clip5 again.",
+            reason="native-wayland",
         )
 
     if not env.get(DISPLAY_ENV, "").strip():
@@ -43,7 +48,8 @@ def validate_backend(environ: MutableMapping[str, str] | None = None) -> None:
             "no X11 display found (DISPLAY is unset). "
             "Clip5 needs XWayland for its Always-on-top HUD. Start it from an Ubuntu "
             "GNOME session with XWayland enabled, or set DISPLAY to the XWayland "
-            "display (usually :0)."
+            "display (usually :0).",
+            reason="no-display",
         )
 
     env[BACKEND_ENV] = X11_BACKEND

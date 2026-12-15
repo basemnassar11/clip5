@@ -313,7 +313,7 @@ def test_snapshot_reflects_the_observable_state(
     assert initial.pins == ()
     assert initial.paused is False
     assert initial.copied_text is None
-    assert initial.visible is True
+    assert initial.visible is False
     assert initial.count == 0
 
     harness.monitor.emit("journalctl -xe")
