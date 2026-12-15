@@ -118,6 +118,47 @@ window.clip5-hud .clip5-paused .clip5-count {
     color: #f5c451;
 }
 
+window.clip5-hud .clip5-pill {
+    background-color: #242428;
+    border: 1px solid #34343a;
+    border-radius: 6px;
+}
+
+window.clip5-hud .clip5-pill:hover {
+    background-color: #2e2e34;
+    border-color: #5f5f6b;
+}
+
+window.clip5-hud .clip5-pill-glyph {
+    color: #c9c9d1;
+    font-size: 13px;
+}
+
+window.clip5-hud .clip5-pill-count {
+    color: #f2f2f5;
+    font-family: monospace;
+    font-size: 12px;
+    font-weight: 700;
+}
+
+window.clip5-hud .clip5-paused .clip5-pill-count {
+    color: #f5c451;
+}
+
+window.clip5-hud .clip5-pill-paused {
+    color: #f5c451;
+    font-size: 10px;
+}
+
+window.clip5-hud .clip5-collapse {
+    color: #9a9aa6;
+    font-size: 10px;
+}
+
+window.clip5-hud .clip5-collapse:hover {
+    color: #ffffff;
+}
+
 window.clip5-hud .clip5-pin-badge {
     color: #7fb3d5;
     font-size: 9px;
@@ -258,6 +299,47 @@ window.clip5-hud .clip5-paused-indicator {
 window.clip5-hud .clip5-paused .clip5-title,
 window.clip5-hud .clip5-paused .clip5-count {
     color: #8a5a00;
+}
+
+window.clip5-hud .clip5-pill {
+    background-color: #ffffff;
+    border: 1px solid #dedee4;
+    border-radius: 6px;
+}
+
+window.clip5-hud .clip5-pill:hover {
+    background-color: #ededf2;
+    border-color: #a8a8b4;
+}
+
+window.clip5-hud .clip5-pill-glyph {
+    color: #4c4c56;
+    font-size: 13px;
+}
+
+window.clip5-hud .clip5-pill-count {
+    color: #1c1c1f;
+    font-family: monospace;
+    font-size: 12px;
+    font-weight: 700;
+}
+
+window.clip5-hud .clip5-paused .clip5-pill-count {
+    color: #8a5a00;
+}
+
+window.clip5-hud .clip5-pill-paused {
+    color: #8a5a00;
+    font-size: 10px;
+}
+
+window.clip5-hud .clip5-collapse {
+    color: #5f5f69;
+    font-size: 10px;
+}
+
+window.clip5-hud .clip5-collapse:hover {
+    color: #111114;
 }
 
 window.clip5-hud .clip5-pin-badge {
