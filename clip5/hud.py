@@ -20,12 +20,17 @@ from gi.repository import Gdk, GLib, Gtk
 
 from . import constants
 from .hud_card import Action, EntryCard, _ignore_action, defer
-from .hud_pill import DragStart, PillView, entry_count_label
-from .models import Entry, HUDState
+from .hud_pill import DragStart, PillView
+from .hud_presentation import (
+    PAUSE_TOOLTIP,
+    PIN_LIMIT_NOTICE,
+    CardView,
+    HudPresentation,
+    entry_count_label,
+    present,
+)
+from .models import HUDState
 
-PAUSE_TOOLTIP = "Stop capturing new clipboard text"
-RESUME_TOOLTIP = "Resume capturing clipboard text"
-PIN_LIMIT_NOTICE = "Pin limit reached"
 NOTICE_MILLISECONDS = max(1, round(constants.CONFIRMATION_SECONDS * 1000))
 COLLAPSE_TOOLTIP = "Collapse to the pill"
 
@@ -251,81 +256,60 @@ class HudView(Gtk.Box):
         return footer
 
     def render(self, state: HUDState) -> None:
-        self._count.set_text(entry_count_label(state.count))
-        self._render_pause(state.paused)
-        pin_limit_reached = len(state.pins) >= constants.PINS_CAPACITY
-        self._sync_cards(self._pins_box, state.pins, pinned=True, copied_text=state.copied_text)
-        self._sync_cards(
-            self._recents_box,
-            state.recents,
-            pinned=False,
-            copied_text=state.copied_text,
-            pin_limit_reached=pin_limit_reached,
-        )
-        self._set_section_visible(self._pins_label, self._pins_box, visible=bool(state.pins))
+        shown = present(state)
+        self._count.set_text(shown.count_label)
+        self._render_pause(shown)
+        self._sync_cards(self._pins_box, shown.pins)
+        self._sync_cards(self._recents_box, shown.recents)
+        self._set_section_visible(self._pins_label, self._pins_box, visible=bool(shown.pins))
         self._set_section_visible(
             self._recents_label,
             self._recents_box,
-            visible=bool(state.recents),
+            visible=bool(shown.recents),
         )
-        self._empty.set_visible(state.count == 0)
-        self._clear_button.set_sensitive(state.count > 0)
-        self._pill.render(state)
-        if state.copy_error:
-            self._show_notice("Copy failed")
+        self._empty.set_visible(shown.empty)
+        self._clear_button.set_sensitive(shown.clear_enabled)
+        self._pill.render(shown)
+        if shown.notice is not None:
+            self._show_notice(shown.notice)
 
-
-    def _render_pause(self, paused: bool) -> None:
-        if paused == self._paused:
+    def _render_pause(self, shown: HudPresentation) -> None:
+        if shown.paused == self._paused:
             return
-        self._paused = paused
-        self._pause_button.set_label("Resume" if paused else "Pause")
-        self._pause_button.set_tooltip_text(RESUME_TOOLTIP if paused else PAUSE_TOOLTIP)
-        self._pause_button.get_accessible().set_name(
-            "Resume clipboard recording" if paused else "Pause clipboard recording"
-        )
-        self._pause_indicator.set_visible(paused)
+        self._paused = shown.paused
+        self._pause_button.set_label(shown.pause_label)
+        self._pause_button.set_tooltip_text(shown.pause_tooltip)
+        self._pause_button.get_accessible().set_name(shown.pause_name)
+        self._pause_indicator.set_visible(shown.paused)
         context = self.get_style_context()
-        if paused:
+        if shown.paused:
             context.add_class("clip5-paused")
         else:
             context.remove_class("clip5-paused")
-
-
 
     @staticmethod
     def _set_section_visible(label: Gtk.Label, box: Gtk.Box, *, visible: bool) -> None:
         label.set_visible(visible)
         box.set_visible(visible)
 
-    def _sync_cards(
-        self,
-        container: Gtk.Box,
-        entries: tuple[Entry, ...],
-        *,
-        pinned: bool,
-        copied_text: str | None,
-        pin_limit_reached: bool = False,
-    ) -> None:
+    def _sync_cards(self, container: Gtk.Box, views: tuple[CardView, ...]) -> None:
         cards = container.get_children()
-        if [card.text for card in cards] != [entry.text for entry in entries]:
+        if [card.view for card in cards] != list(views):
             for card in cards:
                 card.destroy()
-            for entry in entries:
+            for view in views:
                 card = EntryCard(
-                    entry,
-                    pinned=pinned,
+                    view,
                     on_copy_back=self._on_copy_back,
                     on_pin=self._request_pin,
                     on_unpin=self._request_unpin,
                     on_delete=self._request_delete,
-                    pin_limit_reached=pin_limit_reached,
                 )
                 container.pack_start(card, False, False, 0)
                 card.show_all()
             cards = container.get_children()
-        for card, entry in zip(cards, entries):
-            card.set_confirmed(copied_text == entry.text)
+        for card, view in zip(cards, views):
+            card.set_confirmed(view.confirmed)
 
     def _request_pin(self, text: str) -> None:
         defer(lambda: self._pin(text))

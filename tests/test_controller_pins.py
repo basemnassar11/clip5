@@ -4,12 +4,14 @@ from __future__ import annotations
 
 import json
 from collections.abc import Callable
+from functools import partial
 from pathlib import Path
 from typing import Any
 
 import pytest
 
 from clip5 import constants
+from clip5.engine import HistoryEngine
 from clip5.storage import HistoryStore
 from conftest import ControllerHarness
 
@@ -501,3 +503,34 @@ def test_copy_back_failure_exposes_an_error_and_recovers(
     assert state.copy_error is False
     assert state.copied_text == "copy fail"
     assert harness.clipboard.writes == ["copy fail"]
+
+
+def test_pins_full_follows_the_engines_pin_limit(
+    make_controller: Callable[..., ControllerHarness],
+) -> None:
+    harness = make_controller()
+    assert harness.controller.snapshot().pins_full is False
+
+    texts = pin_five(harness)
+    assert harness.controller.snapshot().pins_full is True
+
+    harness.controller.delete(texts[0])
+    assert harness.controller.snapshot().pins_full is False
+
+
+def test_pins_full_honours_a_non_default_pin_limit(
+    make_controller: Callable[..., ControllerHarness],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # The controller builds its own engine; give that engine a smaller Pin Limit.
+    monkeypatch.setattr(
+        "clip5.controller.HistoryEngine", partial(HistoryEngine, pin_capacity=2)
+    )
+    harness = make_controller()
+    capture(harness, "a", "b", "c")
+
+    harness.controller.pin("a")
+    assert harness.controller.snapshot().pins_full is False
+    harness.controller.pin("b")
+    assert harness.controller.snapshot().pins_full is True
+    assert harness.controller.pin("c") is False

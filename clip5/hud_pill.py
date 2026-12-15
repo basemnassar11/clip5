@@ -17,16 +17,13 @@ gi.require_version("Gtk", "3.0")
 from gi.repository import Gdk, Gtk
 
 from . import constants
+from .hud_presentation import HudPresentation, exceeds_drag_threshold, present
 from .models import HUDState
 
 PILL_TOOLTIP = "Click to expand; drag to move"
 PILL_GLYPH = "📋"
 
 DragStart = Callable[[float, float, int], bool]
-
-
-def entry_count_label(count: int) -> str:
-    return "1 entry" if count == 1 else f"{count} entries"
 
 
 class PillView(Gtk.EventBox):
@@ -44,7 +41,6 @@ class PillView(Gtk.EventBox):
         self._press_root: tuple[float, float] | None = None
         self._press_time = 0
         self._dragging = False
-        self._count = 0
         self._paused = False
 
         self.get_style_context().add_class("clip5-pill")
@@ -75,25 +71,16 @@ class PillView(Gtk.EventBox):
         self.connect("button-press-event", self._on_button_press)
         self.connect("motion-notify-event", self._on_motion)
         self.connect("button-release-event", self._on_button_release)
-        self._update_accessible_name()
+        self.render(present(HUDState()))
 
-    def render(self, state: HUDState) -> None:
+    def render(self, shown: HudPresentation) -> None:
         """Show the current Entry count and Pause state inside the Pill."""
-        count = str(state.count)
-        if count != self._count_label.get_text():
-            self._count_label.set_text(count)
-        self._count = state.count
-        if state.paused != self._paused:
-            self._paused = state.paused
-            self._pause_dot.set_visible(state.paused)
-        self._update_accessible_name()
-
-    def _update_accessible_name(self) -> None:
-        parts = [f"{constants.APP_NAME}, {entry_count_label(self._count)}"]
-        if self._paused:
-            parts.append("recording paused")
-        parts.append("click to expand, drag to move")
-        self.get_accessible().set_name(", ".join(parts))
+        if shown.pill_count != self._count_label.get_text():
+            self._count_label.set_text(shown.pill_count)
+        if shown.paused != self._paused:
+            self._paused = shown.paused
+            self._pause_dot.set_visible(shown.paused)
+        self.get_accessible().set_name(shown.pill_name)
 
     def _on_button_press(self, _widget: Gtk.Widget, event: object) -> bool:
         if getattr(event, "button", 0) != 1:
@@ -117,8 +104,7 @@ class PillView(Gtk.EventBox):
         y_root = float(getattr(event, "y_root", 0))
         dx = x_root - self._press_root[0]
         dy = y_root - self._press_root[1]
-        threshold = constants.PILL_DRAG_THRESHOLD
-        if dx * dx + dy * dy < threshold * threshold:
+        if not exceeds_drag_threshold(dx, dy):
             return False
         self._dragging = True
         return self._on_drag_start(x_root, y_root, self._press_time)

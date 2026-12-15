@@ -32,6 +32,7 @@ class HUDState:
     copied_text: str | None = None
     copy_error: bool = False
     visible: bool = True
+    pins_full: bool = False
 
     @property
     def count(self) -> int:

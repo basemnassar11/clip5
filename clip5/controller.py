@@ -194,6 +194,7 @@ class ClipController:
             copied_text=self._copied_text,
             copy_error=self._copy_error,
             visible=self._visible,
+            pins_full=self._engine.pins_full,
         )
 
     def subscribe(self, listener: Callable[[HUDState], None]) -> Callable[[], None]:
