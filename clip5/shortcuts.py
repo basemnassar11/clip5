@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import ast
 import os
+import re
 import subprocess
 from collections.abc import Mapping, Sequence
 
@@ -21,6 +22,50 @@ CONFLICT_SCHEMAS = (
     "org.gnome.shell.keybindings",
     "org.gnome.settings-daemon.plugins.media-keys",
 )
+
+MODIFIER_ALIASES = {
+    "primary": "control",
+    "ctrl": "control",
+    "control": "control",
+    "mod1": "alt",
+    "alt": "alt",
+    "mod4": "super",
+    "super": "super",
+    "shift": "shift",
+}
+ACCELERATOR_TOKEN = re.compile(r"<([^<>]+)>|([^<>]+)")
+
+
+def _normalize_accelerator(value: str) -> tuple[tuple[str, ...], str] | None:
+    modifiers: list[str] = []
+    key = ""
+    for match in ACCELERATOR_TOKEN.finditer(value):
+        modifier, character = match.groups()
+        if modifier is not None:
+            name = modifier.strip().lower()
+            modifiers.append(MODIFIER_ALIASES.get(name, name))
+        elif character is not None and character.strip():
+            key = character.strip().lower()
+    if not key:
+        return None
+    return (tuple(sorted(set(modifiers))), key)
+
+
+def _binding_values(value: str) -> tuple[str, ...]:
+    parsed = _parse(value)
+    if isinstance(parsed, str):
+        return (parsed,)
+    if isinstance(parsed, list):
+        return tuple(item for item in parsed if isinstance(item, str))
+    matches = re.findall(r"'([^']*)'|\"([^\"]*)\"", value)
+    quoted = tuple(first or second for first, second in matches if first or second)
+    if quoted:
+        return quoted
+    stripped = value.strip()
+    return (stripped,) if stripped else ()
+
+
+TARGET = _normalize_accelerator(BINDING)
 
 
 class ShortcutError(RuntimeError):
@@ -101,18 +146,13 @@ def is_installed(environ: Mapping[str, str] | None = None) -> bool:
     try:
         if CUSTOM_PATH not in _paths(environ):
             return False
-        value = _parse(_get(CUSTOM_SCHEMA, "binding", environ))
-        return value == BINDING
+        value = _get(CUSTOM_SCHEMA, "binding", environ)
     except ShortcutError:
         return False
-
-
-def installed_command(environ: Mapping[str, str] | None = None) -> str:
-    try:
-        value = _parse(_get(CUSTOM_SCHEMA, "command", environ))
-    except ShortcutError:
-        return ""
-    return value if isinstance(value, str) else ""
+    return any(
+        _normalize_accelerator(binding) == TARGET
+        for binding in _binding_values(value)
+    )
 
 
 def find_conflict(environ: Mapping[str, str] | None = None) -> str | None:
@@ -126,17 +166,18 @@ def find_conflict(environ: Mapping[str, str] | None = None) -> str | None:
         if path == CUSTOM_PATH:
             continue
         try:
-            value = _parse(
-                _get(
-                    "org.gnome.settings-daemon.plugins.media-keys.custom-keybinding:"
-                    + path,
-                    "binding",
-                    environ,
-                )
+            value = _get(
+                "org.gnome.settings-daemon.plugins.media-keys.custom-keybinding:"
+                + path,
+                "binding",
+                environ,
             )
         except ShortcutError:
             continue
-        if value == BINDING:
+        if any(
+            _normalize_accelerator(binding) == TARGET
+            for binding in _binding_values(value)
+        ):
             return f"another custom keybinding ({path})"
 
     for schema in CONFLICT_SCHEMAS:
@@ -145,7 +186,12 @@ def find_conflict(environ: Mapping[str, str] | None = None) -> str | None:
             continue
         for line in result.stdout.splitlines():
             parts = line.split(None, 2)
-            if len(parts) == 3 and BINDING in parts[2]:
+            if len(parts) != 3:
+                continue
+            if any(
+                _normalize_accelerator(binding) == TARGET
+                for binding in _binding_values(parts[2])
+            ):
                 return f"{parts[0]} {parts[1]}"
     return None
 

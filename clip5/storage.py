@@ -72,7 +72,7 @@ class HistoryStore:
         if not isinstance(recents_raw, list) or not isinstance(pins_raw, list):
             return self._quarantine()
 
-        pins = _sanitize(pins_raw, constants.PINS_CAPACITY)
+        pins = _sanitize(pins_raw, constants.PINS_CAPACITY, pinned=True)
         pinned_text = {entry.text for entry in pins}
         recents = _sanitize(recents_raw, constants.RECENTS_CAPACITY, excluded=pinned_text)
         return HistoryData(recents=tuple(recents), pins=tuple(pins))
@@ -124,6 +124,7 @@ def _sanitize(
     items: Iterable[object],
     capacity: int,
     excluded: set[str] | None = None,
+    pinned: bool = False,
 ) -> list[Entry]:
     entries: list[Entry] = []
     seen = set(excluded or ())
@@ -136,7 +137,11 @@ def _sanitize(
         if not isinstance(text, str) or not _valid_text(text) or text in seen:
             continue
         seen.add(text)
-        entries.append(Entry(text=text, captured_at=_capture_time(item.get("captured_at"))))
+        captured_at = _capture_time(item.get("captured_at"))
+        pinned_at = _capture_time(item.get("pinned_at")) if pinned else None
+        entries.append(
+            Entry(text=text, captured_at=captured_at, pinned_at=pinned_at)
+        )
     return entries
 
 
@@ -160,4 +165,10 @@ def _capture_time(value: object) -> float:
 
 
 def _entry_document(entry: Entry) -> dict[str, object]:
-    return {"text": entry.text, "captured_at": entry.captured_at}
+    document: dict[str, object] = {
+        "text": entry.text,
+        "captured_at": entry.captured_at,
+    }
+    if entry.pinned_at is not None:
+        document["pinned_at"] = entry.pinned_at
+    return document

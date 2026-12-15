@@ -88,7 +88,7 @@ class Clip5Application(Gtk.Application):
         return ClipController(
             monitor=GtkClipboardMonitor(),
             clipboard=GtkClipboardWriter(),
-            engine=HistoryEngine(clock=time.monotonic),
+            engine=HistoryEngine(clock=time.time),
             gate=CaptureGate(),
             loop_guard=LoopGuard(clock=time.monotonic),
             filter=self._sensitive_filter,

@@ -443,3 +443,61 @@ def test_a_restored_pinned_text_never_becomes_a_recent(
     state = restarted.controller.snapshot()
     assert [entry.text for entry in state.pins] == ["old pin"]
     assert [entry.text for entry in state.recents] == ["fresh item"]
+
+
+def test_pinning_records_pinned_at_and_unpinning_clears_it(
+    make_controller: Callable[..., ControllerHarness],
+) -> None:
+    harness = make_controller()
+    capture(harness, "pin time")
+    pinned_at = harness.clock.now
+
+    assert harness.controller.pin("pin time") is True
+
+    (pin,) = harness.controller.snapshot().pins
+    assert pin.pinned_at == pinned_at
+
+    assert harness.controller.unpin("pin time") is True
+
+    (recent,) = harness.controller.snapshot().recents
+    assert recent.pinned_at is None
+
+
+def test_capturing_a_pin_does_not_rewrite_history(
+    make_controller: Callable[..., ControllerHarness],
+    history_path: Path,
+) -> None:
+    harness = make_controller()
+    capture(harness, "pinned")
+    harness.controller.pin("pinned")
+    harness.controller.flush()
+    history_path.unlink()
+    delays_before = len(harness.scheduler.delays)
+
+    capture(harness, "pinned")
+
+    assert len(harness.scheduler.delays) == delays_before
+    harness.controller.flush()
+    assert not history_path.exists()
+
+
+def test_copy_back_failure_exposes_an_error_and_recovers(
+    make_controller: Callable[..., ControllerHarness],
+) -> None:
+    harness = make_controller()
+    capture(harness, "copy fail")
+    harness.clipboard.fail = True
+
+    harness.controller.copy_back("copy fail")
+
+    state = harness.controller.snapshot()
+    assert state.copy_error is True
+    assert state.copied_text is None
+
+    harness.clipboard.fail = False
+    harness.controller.copy_back("copy fail")
+
+    state = harness.controller.snapshot()
+    assert state.copy_error is False
+    assert state.copied_text == "copy fail"
+    assert harness.clipboard.writes == ["copy fail"]

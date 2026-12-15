@@ -16,10 +16,18 @@ try:
 except (ImportError, ValueError):  # pragma: no cover - host dependency
     AppIndicator = None
 
+from . import constants
 from .logging import ApplicationLog
 from .models import HUDState
 
 TRAY_ICON = "edit-copy-symbolic"
+
+
+def _tray_icon_name() -> str:
+    theme = Gtk.IconTheme.get_default()
+    if theme is not None and theme.has_icon(constants.APP_ID):
+        return constants.APP_ID
+    return TRAY_ICON
 
 
 class Clip5Tray:
@@ -61,14 +69,15 @@ class Clip5Tray:
             return
 
         try:
+            icon_name = _tray_icon_name()
             indicator = AppIndicator.Indicator.new(
                 "io.github.basemnassar11.Clip5",
-                TRAY_ICON,
+                icon_name,
                 AppIndicator.IndicatorCategory.APPLICATION_STATUS,
             )
             indicator.set_title("Clip5")
             indicator.set_status(AppIndicator.IndicatorStatus.ACTIVE)
-            indicator.set_icon_full(TRAY_ICON, "Clip5")
+            indicator.set_icon_full(icon_name, "Clip5")
             self._build_menu()
             if self._menu is not None:
                 indicator.set_menu(self._menu)
@@ -127,6 +136,9 @@ class Clip5Tray:
             self._show_item.set_active(state.visible)
             self._show_item.set_label("Hide HUD" if state.visible else "Show HUD")
             self._pause_item.set_active(state.paused)
+            self._pause_item.set_label(
+                "Resume recording" if state.paused else "Pause recording"
+            )
             self._clear_item.set_sensitive(state.count > 0)
         finally:
             self._syncing = False
@@ -166,13 +178,13 @@ class Clip5Tray:
         finally:
             self._syncing = False
 
-    def _on_shortcut_toggled(self, item: Gtk.CheckMenuItem) -> None:
+    def _on_shortcut_toggled(self, _item: Gtk.CheckMenuItem) -> None:
         if self._syncing or self._on_toggle_shortcut is None:
             return
         installed = self._on_toggle_shortcut()
         self.set_shortcut_installed(installed)
 
-    def _on_autostart_toggled(self, item: Gtk.CheckMenuItem) -> None:
+    def _on_autostart_toggled(self, _item: Gtk.CheckMenuItem) -> None:
         if self._syncing or self._on_toggle_autostart is None:
             return
         installed = self._on_toggle_autostart()

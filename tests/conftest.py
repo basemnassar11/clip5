@@ -63,8 +63,11 @@ class FakeClipboard:
 
     def __init__(self) -> None:
         self.writes: list[str] = []
+        self.fail = False
 
     def write_text(self, text: str) -> None:
+        if self.fail:
+            raise OSError("clipboard unavailable")
         self.writes.append(text)
 
 

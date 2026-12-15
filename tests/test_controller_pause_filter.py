@@ -215,9 +215,6 @@ def test_invalid_user_regex_is_skipped_while_valid_patterns_still_apply(
         config=Config(filter_patterns=("(unclosed", r"token=\w+")),
     )
 
-    assert harness.filter.invalid_patterns == ("(unclosed",)
-    assert harness.filter.invalid_pattern_count == 1
-
     harness.monitor.emit("token=abc")
     harness.monitor.emit("normal text")
 

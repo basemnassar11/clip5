@@ -48,6 +48,7 @@ class ClipController:
         self._event_log = event_log
         self._listeners: list[Callable[[HUDState], None]] = []
         self._copied_text: str | None = None
+        self._copy_error = False
         self._visible = False
         self._paused = False
         self._started = False
@@ -124,7 +125,8 @@ class ClipController:
             return self._record("capture-skipped:sensitive-filter")
         if self._loop_guard.suppresses(payload):
             return self._record("capture-skipped:loop-guard")
-        self._engine.capture(payload)
+        if not self._engine.capture(payload):
+            return
         self._history_changed()
 
     def pin(self, text: str) -> bool:
@@ -155,7 +157,16 @@ class ClipController:
 
     def copy_back(self, text: str) -> None:
         self._loop_guard.record(text)
-        self._clipboard.write_text(text)
+        try:
+            self._clipboard.write_text(text)
+        except Exception:
+            self._copied_text = None
+            self._copy_error = True
+            if self._schedule is not None:
+                self._schedule(constants.CONFIRMATION_SECONDS, self._clear_copy_error)
+            self._notify()
+            return
+        self._copy_error = False
         self._copied_text = text
         self._confirmation_serial += 1
         serial = self._confirmation_serial
@@ -167,6 +178,7 @@ class ClipController:
         self._notify()
 
     def clear_confirmation(self) -> None:
+        self._copy_error = False
         self._expire_confirmation(self._confirmation_serial)
 
     def snapshot(self) -> HUDState:
@@ -175,6 +187,7 @@ class ClipController:
             pins=self._engine.pins(),
             paused=self._paused,
             copied_text=self._copied_text,
+            copy_error=self._copy_error,
             visible=self._visible,
         )
 
@@ -233,6 +246,12 @@ class ClipController:
         if serial != self._confirmation_serial or self._copied_text is None:
             return
         self._copied_text = None
+        self._notify()
+
+    def _clear_copy_error(self) -> None:
+        if not self._copy_error:
+            return
+        self._copy_error = False
         self._notify()
 
     def _record(self, event: str) -> None:
