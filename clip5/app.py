@@ -210,13 +210,16 @@ class Clip5Application(Gtk.Application):
             self.release()
         Gtk.Application.do_shutdown(self)
 
-    def _remember_position(self, x: int, y: int) -> None:
+    def _remember_position(self, x: int, y: int) -> bool:
+        """Save the window position; False means it was not saved and should be retried."""
         self._config = self._config.with_position(x, y)
         try:
             self._config_store.save(self._config)
         except OSError as error:
             self._log.error("config-save-failed", type(error).__name__)
             print(f"clip5: could not save the window position: {error}", file=sys.stderr)
+            return False
+        return True
 
 
 def _command_arguments(arguments: list[str]) -> list[str]:
