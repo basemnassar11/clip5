@@ -1,6 +1,6 @@
 PREFIX ?= $(HOME)/.local
 
-.PHONY: install install-autostart install-shortcut install-all uninstall purge test check canary
+.PHONY: hooks install install-autostart install-shortcut install-all uninstall purge test check canary
 
 install:
 	PREFIX="$(PREFIX)" ./install.sh
@@ -28,3 +28,6 @@ check:
 
 canary:
 	python3 scripts/probe_clipboard.py
+
+hooks:
+	git config core.hooksPath .githooks
