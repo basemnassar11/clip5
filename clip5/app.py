@@ -208,8 +208,6 @@ class Clip5Application(Gtk.Application):
         Gtk.Application.do_shutdown(self)
 
     def _remember_position(self, x: int, y: int) -> None:
-        if (x, y) == self._config.position:
-            return
         self._config = self._config.with_position(x, y)
         try:
             self._config_store.save(self._config)
