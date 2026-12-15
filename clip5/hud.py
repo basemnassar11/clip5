@@ -218,6 +218,8 @@ class HudView(Gtk.Box):
             on_clear_all if on_clear_all is not None else _ignore_clear_all
         )
         self._notice_source: int | None = None
+        self._pause_indicator = self._build_pause_indicator()
+        self._pause_button = self._build_pause_button()
 
         self._count = Gtk.Label(label=entry_count_label(0), xalign=1.0)
         self._count.set_hexpand(True)
