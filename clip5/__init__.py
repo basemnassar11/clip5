@@ -1,3 +1,3 @@
 """Clip5: a floating clipboard history HUD for Ubuntu GNOME."""
 
-__version__ = "0.4.1"
+__version__ = "0.4.2"

@@ -2,7 +2,7 @@
 
 Clip5 is a small floating clipboard-history HUD for Ubuntu GNOME. It keeps five recent text values and five pinned values by default (each configurable up to 20) available for one-click copying, without a browser-style history panel or a permanent dock icon.
 
-![The Clip5 HUD in the dark scheme, with four Pins and four Recents](docs/screenshot.png)
+![Clip5 demo: copied text lands in Recents, one is pinned, and a click copies the Pin back](docs/demo.gif)
 
 Clip5 runs as a **GTK3 client on XWayland**. Mutter exposes no wlroots data-control protocol, and GTK4 removed the always-on-top, skip-taskbar, and move-drag APIs the HUD needs. The decision and its consequences are recorded in [docs/adr/0001-gtk3-xwayland.md](docs/adr/0001-gtk3-xwayland.md).
 
