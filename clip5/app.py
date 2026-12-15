@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import signal
+import sys
 import time
 from collections.abc import Callable
 
@@ -14,6 +15,7 @@ from gi.repository import Gio, GLib, Gtk
 
 from . import constants
 from .capture import CaptureGate, LoopGuard
+from .config import Config, ConfigStore
 from .controller import ClipController
 from .engine import HistoryEngine
 from .gtk_clipboard import GtkClipboardMonitor, GtkClipboardWriter
@@ -39,15 +41,15 @@ class Clip5Application(Gtk.Application):
         )
         self._window: HudWindow | None = None
         self._controller: ClipController | None = None
+        self._config_store = ConfigStore()
+        self._config = Config()
         self._signal_sources: dict[int, int] = {}
 
     def do_startup(self) -> None:  # noqa: N802 - GTK vfunc name
         Gtk.Application.do_startup(self)
         GLib.set_prgname("clip5")
         GLib.set_application_name(constants.APP_NAME)
-        settings = Gtk.Settings.get_default()
-        if settings is not None:
-            settings.set_property("gtk-application-prefer-dark-theme", True)
+        self._config = self._config_store.load()
         self._controller = self._build_controller()
         self._install_signal_handlers()
 
@@ -96,6 +98,8 @@ class Clip5Application(Gtk.Application):
                 on_unpin=self._controller.unpin,
                 on_delete=self._controller.delete,
                 on_clear_all=self._controller.clear_all,
+                initial_position=self._config.position,
+                on_position_changed=self._remember_position,
             )
             self._controller.subscribe(self._window.render)
             self._window.render(self._controller.snapshot())
@@ -103,7 +107,18 @@ class Clip5Application(Gtk.Application):
         self._controller.start()
 
     def do_shutdown(self) -> None:  # noqa: N802 - GTK vfunc name
+        if self._window is not None:
+            self._window.flush_position()
         self._remove_signal_handlers()
         if self._controller is not None:
             self._controller.stop()
         Gtk.Application.do_shutdown(self)
+
+    def _remember_position(self, x: int, y: int) -> None:
+        if (x, y) == self._config.position:
+            return
+        self._config = self._config.with_position(x, y)
+        try:
+            self._config_store.save(self._config)
+        except OSError as error:
+            print(f"clip5: could not save the window position: {error}", file=sys.stderr)
