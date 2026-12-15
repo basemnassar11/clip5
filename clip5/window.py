@@ -9,6 +9,8 @@ artifacts under XWayland.
 
 from __future__ import annotations
 
+from collections.abc import Callable
+
 import gi
 
 gi.require_version("Gdk", "3.0")
@@ -17,6 +19,8 @@ gi.require_version("Gtk", "3.0")
 from gi.repository import Gdk, GLib, Gtk
 
 from . import constants
+from .hud import HudView
+from .models import HUDState
 
 HUD_CSS = b"""
 window.clip5-hud {
@@ -43,6 +47,30 @@ window.clip5-hud .clip5-empty {
     font-size: 12px;
 }
 
+window.clip5-hud .clip5-card {
+    background-color: #242428;
+    border: 1px solid #34343a;
+    border-radius: 4px;
+    padding: 7px 9px;
+}
+
+window.clip5-hud .clip5-card:hover {
+    background-color: #2e2e34;
+    border-color: #4b4b55;
+}
+
+window.clip5-hud .clip5-card-text {
+    font-family: monospace;
+    font-size: 12px;
+    color: #f2f2f5;
+}
+
+window.clip5-hud .clip5-copied {
+    color: #8ed18e;
+    font-size: 11px;
+    font-weight: 700;
+}
+
 window.clip5-hud separator {
     background-color: #34343a;
     min-height: 1px;
@@ -53,17 +81,29 @@ window.clip5-hud separator {
 class HudWindow(Gtk.Window):
     """Compact, frameless, always-on-top clipboard HUD shell."""
 
-    def __init__(self, application: Gtk.Application | None = None) -> None:
+    def __init__(
+        self,
+        application: Gtk.Application | None = None,
+        on_copy_back: Callable[[str], None] | None = None,
+    ) -> None:
         super().__init__(
             title=constants.APP_NAME,
             type=Gtk.WindowType.TOPLEVEL,
             application=application,
         )
         self._placed = False
+        self._clamp_source: int | None = None
+        self._on_copy_back = on_copy_back if on_copy_back is not None else self._ignore_copy_back
+        self._view = HudView(self._on_copy_back)
         self._configure_window()
         self._install_style()
-        self.add(self._build_content())
+        self.add(self._view)
         self.connect("map-event", self._on_map_event)
+        self.connect("size-allocate", self._on_size_allocate)
+
+    @staticmethod
+    def _ignore_copy_back(_text: str) -> None:
+        return None
 
     def _configure_window(self) -> None:
         self.set_default_size(constants.HUD_WIDTH, -1)
@@ -89,31 +129,10 @@ class HudWindow(Gtk.Window):
                 Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION,
             )
 
-    def _build_content(self) -> Gtk.Widget:
-        content = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10)
-        content.set_border_width(14)
-
-        header = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
-        title = Gtk.Label(label=constants.APP_NAME, xalign=0.0)
-        title.get_style_context().add_class("clip5-title")
-        count = Gtk.Label(label="0 entries", xalign=1.0)
-        count.set_hexpand(True)
-        count.get_style_context().add_class("clip5-count")
-        header.pack_start(title, False, False, 0)
-        header.pack_start(count, False, False, 0)
-
-        empty_state = Gtk.Label(
-            label="No entries yet.\nCopy text and it will appear here.",
-            xalign=0.0,
-            yalign=0.0,
-        )
-        empty_state.set_line_wrap(True)
-        empty_state.get_style_context().add_class("clip5-empty")
-
-        content.pack_start(header, False, False, 0)
-        content.pack_start(Gtk.Separator(orientation=Gtk.Orientation.HORIZONTAL), False, False, 0)
-        content.pack_start(empty_state, False, False, 0)
-        return content
+    def render(self, state: HUDState) -> None:
+        """Render a snapshot and keep the resized HUD on screen."""
+        self._view.render(state)
+        self._schedule_clamp()
 
     def show_hud(self) -> None:
         """Show the HUD and place it, first run only, at the workarea corner."""
@@ -124,6 +143,40 @@ class HudWindow(Gtk.Window):
     def _on_map_event(self, _window: Gdk.Window, _event: Gdk.Event) -> bool:
         GLib.idle_add(self._place_if_needed)
         return False
+
+    def _on_size_allocate(self, _widget: Gtk.Widget, _allocation: Gdk.Rectangle) -> None:
+        if self._placed:
+            self._schedule_clamp()
+
+    def _schedule_clamp(self) -> None:
+        if self._clamp_source is not None:
+            return
+        self._clamp_source = GLib.idle_add(self._clamp_on_screen)
+
+    def _clamp_on_screen(self) -> bool:
+        self._clamp_source = None
+        window = self.get_window()
+        if window is None:
+            return GLib.SOURCE_REMOVE
+
+        display = window.get_display()
+        monitor = display.get_monitor_at_window(window)
+        if monitor is None:
+            monitor = display.get_primary_monitor() or display.get_monitor(0)
+        if monitor is None:
+            return GLib.SOURCE_REMOVE
+
+        width, height = self.get_size()
+        if width <= 1 or height <= 1:
+            return GLib.SOURCE_REMOVE
+
+        x, y = self.get_position()
+        workarea = monitor.get_workarea()
+        new_x = min(max(x, workarea.x), max(workarea.x, workarea.x + workarea.width - width))
+        new_y = min(max(y, workarea.y), max(workarea.y, workarea.y + workarea.height - height))
+        if (new_x, new_y) != (x, y):
+            self.move(new_x, new_y)
+        return GLib.SOURCE_REMOVE
 
     def _place_if_needed(self) -> bool:
         if self._placed:
