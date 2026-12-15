@@ -3,24 +3,23 @@
 from __future__ import annotations
 
 import ast
-import os
 import re
 import subprocess
-from collections.abc import Mapping, Sequence
+from collections.abc import Sequence
+from typing import Protocol
 
 BINDING = "<Super><Shift>v"
 DISPLAY_BINDING = "Super+Shift+V"
 CUSTOM_PATH = (
     "/org/gnome/settings-daemon/plugins/media-keys/custom-keybindings/clip5/"
 )
-CUSTOM_SCHEMA = (
-    "org.gnome.settings-daemon.plugins.media-keys.custom-keybinding:" + CUSTOM_PATH
-)
 MEDIA_SCHEMA = "org.gnome.settings-daemon.plugins.media-keys"
+CUSTOM_SCHEMA_PREFIX = MEDIA_SCHEMA + ".custom-keybinding:"
+CUSTOM_SCHEMA = CUSTOM_SCHEMA_PREFIX + CUSTOM_PATH
 CONFLICT_SCHEMAS = (
     "org.gnome.desktop.wm.keybindings",
     "org.gnome.shell.keybindings",
-    "org.gnome.settings-daemon.plugins.media-keys",
+    MEDIA_SCHEMA,
 )
 
 MODIFIER_ALIASES = {
@@ -68,51 +67,64 @@ def _binding_values(value: str) -> tuple[str, ...]:
 TARGET = _normalize_accelerator(BINDING)
 
 
+def _matches_target(value: str) -> bool:
+    return any(
+        _normalize_accelerator(binding) == TARGET
+        for binding in _binding_values(value)
+    )
+
+
 class ShortcutError(RuntimeError):
     """The shortcut could not be inspected, installed, or removed."""
 
 
-def _environment(environ: Mapping[str, str] | None) -> dict[str, str]:
-    return dict(os.environ if environ is None else environ)
+class GSettings(Protocol):
+    """The four ``gsettings`` commands Clip5 uses, on GVariant text."""
+
+    def get(self, schema: str, key: str) -> str: ...
+
+    def set(self, schema: str, key: str, value: str) -> None: ...
+
+    def reset(self, schema: str, key: str) -> None: ...
+
+    def list_recursively(self, schema: str) -> str: ...
 
 
-def _run(
-    arguments: Sequence[str],
-    environ: Mapping[str, str] | None,
-) -> subprocess.CompletedProcess[str]:
-    try:
-        return subprocess.run(
-            list(arguments),
-            capture_output=True,
-            text=True,
-            timeout=8,
-            env=_environment(environ),
-            check=False,
-        )
-    except (OSError, subprocess.TimeoutExpired) as error:
-        raise ShortcutError(f"gsettings could not be run: {type(error).__name__}") from error
+class SubprocessGSettings:
+    """Runs the real ``gsettings`` command."""
 
+    def _run(self, *arguments: str) -> subprocess.CompletedProcess[str]:
+        try:
+            return subprocess.run(
+                ["gsettings", *arguments],
+                capture_output=True,
+                text=True,
+                timeout=8,
+                check=False,
+            )
+        except (OSError, subprocess.TimeoutExpired) as error:
+            raise ShortcutError(
+                f"gsettings could not be run: {type(error).__name__}"
+            ) from error
 
-def _get(schema: str, key: str, environ: Mapping[str, str] | None) -> str:
-    result = _run(["gsettings", "get", schema, key], environ)
-    if result.returncode != 0:
-        raise ShortcutError(f"could not read {schema} {key}")
-    return result.stdout.strip()
+    def get(self, schema: str, key: str) -> str:
+        result = self._run("get", schema, key)
+        if result.returncode != 0:
+            raise ShortcutError(f"could not read {schema} {key}")
+        return result.stdout.strip()
 
+    def set(self, schema: str, key: str, value: str) -> None:
+        if self._run("set", schema, key, value).returncode != 0:
+            raise ShortcutError(f"could not write {schema} {key}")
 
-def _set(
-    schema: str,
-    key: str,
-    value: str,
-    environ: Mapping[str, str] | None,
-) -> None:
-    result = _run(["gsettings", "set", schema, key, value], environ)
-    if result.returncode != 0:
-        raise ShortcutError(f"could not write {schema} {key}")
+    def reset(self, schema: str, key: str) -> None:
+        self._run("reset", schema, key)  # best-effort: a failed reset is ignored
 
-
-def _reset(schema: str, key: str, environ: Mapping[str, str] | None) -> None:
-    _run(["gsettings", "reset", schema, key], environ)
+    def list_recursively(self, schema: str) -> str:
+        result = self._run("list-recursively", schema)
+        if result.returncode != 0:
+            raise ShortcutError(f"could not list {schema}")
+        return result.stdout
 
 
 def _quote(value: str) -> str:
@@ -129,36 +141,32 @@ def _parse(value: str) -> object:
         return None
 
 
-def _paths(environ: Mapping[str, str] | None) -> list[str]:
-    parsed = _parse(_get(MEDIA_SCHEMA, "custom-keybindings", environ))
+def _paths(gsettings: GSettings) -> list[str]:
+    parsed = _parse(gsettings.get(MEDIA_SCHEMA, "custom-keybindings"))
     if not isinstance(parsed, list):
         return []
     return [item for item in parsed if isinstance(item, str)]
 
 
-def _write_paths(paths: Sequence[str], environ: Mapping[str, str] | None) -> None:
+def _write_paths(gsettings: GSettings, paths: Sequence[str]) -> None:
     literal = "[" + ", ".join(_quote(path) for path in paths) + "]"
-    _set(MEDIA_SCHEMA, "custom-keybindings", literal, environ)
+    gsettings.set(MEDIA_SCHEMA, "custom-keybindings", literal)
 
 
-def is_installed(environ: Mapping[str, str] | None = None) -> bool:
+def is_installed(gsettings: GSettings) -> bool:
     """Return whether the Clip5 custom binding is present and active."""
     try:
-        if CUSTOM_PATH not in _paths(environ):
+        if CUSTOM_PATH not in _paths(gsettings):
             return False
-        value = _get(CUSTOM_SCHEMA, "binding", environ)
+        return _matches_target(gsettings.get(CUSTOM_SCHEMA, "binding"))
     except ShortcutError:
         return False
-    return any(
-        _normalize_accelerator(binding) == TARGET
-        for binding in _binding_values(value)
-    )
 
 
-def find_conflict(environ: Mapping[str, str] | None = None) -> str | None:
+def find_conflict(gsettings: GSettings) -> str | None:
     """Return a human-readable conflict with the target binding, if any."""
     try:
-        paths = _paths(environ)
+        paths = _paths(gsettings)
     except ShortcutError:
         return "the keybinding settings are unavailable"
 
@@ -166,66 +174,54 @@ def find_conflict(environ: Mapping[str, str] | None = None) -> str | None:
         if path == CUSTOM_PATH:
             continue
         try:
-            value = _get(
-                "org.gnome.settings-daemon.plugins.media-keys.custom-keybinding:"
-                + path,
-                "binding",
-                environ,
-            )
+            value = gsettings.get(CUSTOM_SCHEMA_PREFIX + path, "binding")
         except ShortcutError:
             continue
-        if any(
-            _normalize_accelerator(binding) == TARGET
-            for binding in _binding_values(value)
-        ):
+        if _matches_target(value):
             return f"another custom keybinding ({path})"
 
     for schema in CONFLICT_SCHEMAS:
-        result = _run(["gsettings", "list-recursively", schema], environ)
-        if result.returncode != 0:
+        try:
+            listing = gsettings.list_recursively(schema)
+        except ShortcutError:
             continue
-        for line in result.stdout.splitlines():
+        for line in listing.splitlines():
             parts = line.split(None, 2)
-            if len(parts) != 3:
-                continue
-            if any(
-                _normalize_accelerator(binding) == TARGET
-                for binding in _binding_values(parts[2])
-            ):
+            if len(parts) == 3 and _matches_target(parts[2]):
                 return f"{parts[0]} {parts[1]}"
     return None
 
 
-def install(command: str, environ: Mapping[str, str] | None = None) -> None:
+def install(gsettings: GSettings, command: str) -> None:
     """Install the custom keybinding, refusing to overwrite a conflict."""
-    conflict = find_conflict(environ)
+    conflict = find_conflict(gsettings)
     if conflict is not None:
         raise ShortcutError(
             f"{DISPLAY_BINDING} is already used by {conflict}; nothing was changed"
         )
 
-    paths = _paths(environ)
+    paths = _paths(gsettings)
     if CUSTOM_PATH not in paths:
         paths.append(CUSTOM_PATH)
-        _write_paths(paths, environ)
+        _write_paths(gsettings, paths)
 
-    _set(CUSTOM_SCHEMA, "name", _quote("Clip5"), environ)
-    _set(CUSTOM_SCHEMA, "command", _quote(command), environ)
-    _set(CUSTOM_SCHEMA, "binding", _quote(BINDING), environ)
+    gsettings.set(CUSTOM_SCHEMA, "name", _quote("Clip5"))
+    gsettings.set(CUSTOM_SCHEMA, "command", _quote(command))
+    gsettings.set(CUSTOM_SCHEMA, "binding", _quote(BINDING))
 
 
-def uninstall(environ: Mapping[str, str] | None = None) -> bool:
+def uninstall(gsettings: GSettings) -> bool:
     """Remove the Clip5 binding and leave unrelated keybindings untouched."""
     try:
-        paths = _paths(environ)
+        paths = _paths(gsettings)
     except ShortcutError:
         return False
 
     changed = False
     if CUSTOM_PATH in paths:
-        _write_paths([path for path in paths if path != CUSTOM_PATH], environ)
+        _write_paths(gsettings, [path for path in paths if path != CUSTOM_PATH])
         changed = True
 
     for key in ("name", "command", "binding"):
-        _reset(CUSTOM_SCHEMA, key, environ)
+        gsettings.reset(CUSTOM_SCHEMA, key)
     return changed
