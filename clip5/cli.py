@@ -12,9 +12,12 @@ import argparse
 import sys
 from collections.abc import Sequence
 from enum import StrEnum
-from typing import NoReturn
+from typing import TYPE_CHECKING, NoReturn
 
 from . import __version__, backend
+
+if TYPE_CHECKING:
+    from .controller import ClipController
 
 
 class Command(StrEnum):
@@ -42,6 +45,18 @@ COMMAND_HELP: dict[Command, str] = {
     Command.CLEAR: "remove every Entry from Pins and Recents",
     Command.QUIT: "flush history, release the HUD, and exit",
 }
+
+
+def apply_command(controller: ClipController, command: Command) -> None:
+    """Perform ``command`` on the controller. Quit is the application's, not the controller's."""
+    {
+        Command.SHOW: controller.show,
+        Command.HIDE: controller.hide,
+        Command.TOGGLE: controller.toggle_visible,
+        Command.PAUSE: controller.pause,
+        Command.RESUME: controller.resume,
+        Command.CLEAR: controller.clear_all,
+    }[command]()
 
 
 class CommandLineError(Exception):

@@ -23,6 +23,7 @@ gi.require_version("Gtk", "3.0")
 from gi.repository import Gdk, GLib, Gtk
 
 from . import constants
+from .controller import ClipController
 from .hud import HudView
 from .models import HUDState
 from .theme import ThemeController
@@ -48,17 +49,9 @@ class HudWindow(Gtk.Window):
 
     def __init__(
         self,
+        controller: ClipController,
         application: Gtk.Application | None = None,
-        on_copy_back: Callable[[str], None] | None = None,
-        on_toggle_pause: Callable[[], None] | None = None,
         *,
-        on_pin: Callable[[str], object] | None = None,
-        on_unpin: Callable[[str], bool] | None = None,
-        on_delete: Callable[[str], bool] | None = None,
-        on_clear_all: Callable[[], None] | None = None,
-        on_hide: Callable[[], None] | None = None,
-        on_collapse: Callable[[], None] | None = None,
-        on_expand: Callable[[], None] | None = None,
         initial_position: tuple[int, int] | None = None,
         on_position_changed: Callable[[int, int], None] | None = None,
     ) -> None:
@@ -72,7 +65,7 @@ class HudWindow(Gtk.Window):
         self._current_position = initial_position
         self._last_saved_position = initial_position
         self._on_position_changed = on_position_changed
-        self._on_hide = on_hide
+        self._controller = controller
         self._collapsed = False
         self._clamp_source: int | None = None
         self._position_save_source: int | None = None
@@ -80,18 +73,7 @@ class HudWindow(Gtk.Window):
         self._display_handlers: list[int] = []
         self._monitor_handlers: list[tuple[Gdk.Monitor, int]] = []
 
-        self._on_copy_back = on_copy_back if on_copy_back is not None else self._ignore_copy_back
-        self._view = HudView(
-            self._on_copy_back,
-            on_drag_start=self._begin_move_drag,
-            on_toggle_pause=on_toggle_pause,
-            on_pin=on_pin,
-            on_unpin=on_unpin,
-            on_delete=on_delete,
-            on_clear_all=on_clear_all,
-            on_collapse=on_collapse,
-            on_expand=on_expand,
-        )
+        self._view = HudView(controller, on_drag_start=self._begin_move_drag)
         self._surface = Gtk.EventBox()
         self._surface.add(self._view)
         self._theme = ThemeController(self)
@@ -109,10 +91,6 @@ class HudWindow(Gtk.Window):
         self.connect("configure-event", self._on_configure_event)
         self.connect("delete-event", self._on_delete_event)
         self.connect("destroy", self._on_destroy)
-
-    @staticmethod
-    def _ignore_copy_back(_text: str) -> None:
-        return None
 
     def _configure_window(self) -> None:
         self.set_default_size(constants.HUD_WIDTH, -1)
@@ -236,8 +214,7 @@ class HudWindow(Gtk.Window):
 
     def _on_delete_event(self, _widget: Gtk.Widget, _event: Gdk.Event) -> bool:
         """Turn a window-manager close (Alt+F4) into a hide request, never a destroy."""
-        if self._on_hide is not None:
-            self._on_hide()
+        self._controller.hide()
         return True
 
     def _on_destroy(self, _widget: Gtk.Widget) -> None:

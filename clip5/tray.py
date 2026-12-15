@@ -17,6 +17,7 @@ except (ImportError, ValueError):  # pragma: no cover - host dependency
     AppIndicator = None
 
 from . import constants, integrations
+from .controller import ClipController
 from .logging import ApplicationLog
 from .models import HUDState
 
@@ -35,20 +36,12 @@ class Clip5Tray:
 
     def __init__(
         self,
+        controller: ClipController,
         *,
-        on_show: Callable[[], None],
-        on_hide: Callable[[], None],
-        on_pause: Callable[[], None],
-        on_resume: Callable[[], None],
-        on_clear: Callable[[], None],
         on_quit: Callable[[], None],
         log: ApplicationLog,
     ) -> None:
-        self._on_show = on_show
-        self._on_hide = on_hide
-        self._on_pause = on_pause
-        self._on_resume = on_resume
-        self._on_clear = on_clear
+        self._controller = controller
         self._on_quit = on_quit
         self._log = log
         self._indicator = None
@@ -188,21 +181,21 @@ class Clip5Tray:
         if self._syncing:
             return
         if item.get_active():
-            self._on_show()
+            self._controller.show()
         else:
-            self._on_hide()
+            self._controller.hide()
 
     def _on_pause_toggled(self, item: Gtk.CheckMenuItem) -> None:
         if self._syncing:
             return
         if item.get_active():
-            self._on_pause()
+            self._controller.pause()
         else:
-            self._on_resume()
+            self._controller.resume()
 
     def _on_clear_activated(self, _item: Gtk.MenuItem) -> None:
         if not self._syncing:
-            self._on_clear()
+            self._controller.clear_all()
 
     def _on_quit_activated(self, _item: Gtk.MenuItem) -> None:
         if not self._syncing:
