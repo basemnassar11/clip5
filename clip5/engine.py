@@ -31,14 +31,16 @@ class HistoryEngine:
         self._recents: list[Entry] = []
         self._pins: list[Entry] = []
 
-    def capture(self, text: str) -> bool:
+    def capture(self, text: str) -> str:
+        """Add text as the newest Recent; report "captured", "promoted" or "duplicate-of-pin"."""
         if _find(self._pins, text) is not None:
-            return False
+            return "duplicate-of-pin"
+        known = _index(self._recents, text) is not None
         self._recents = [entry for entry in self._recents if entry.text != text]
         entry = Entry(text=text, captured_at=self._clock())
         self._recents.insert(0, entry)
         del self._recents[self._capacity :]
-        return True
+        return "promoted" if known else "captured"
 
     def pin(self, text: str) -> bool:
         """Move a Recent into Pins; refuse at the Pin Limit or when unknown."""

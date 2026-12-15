@@ -357,3 +357,73 @@ def test_start_and_stop_control_the_clipboard_monitor(
     harness.controller.stop()
 
     assert harness.monitor.stop_count == 1
+
+
+def test_copy_back_during_pause_never_blocks_a_real_copy_after_resume(
+    make_controller: Callable[..., ControllerHarness],
+) -> None:
+    harness = make_controller()
+    harness.monitor.emit("git status")
+    harness.controller.pause()
+    harness.controller.copy_back("git status")
+    harness.monitor.emit("git status")  # the echo, consumed even while paused
+    harness.controller.resume()
+    harness.clock.advance(1.0)
+
+    harness.monotonic.advance(0.5)  # still inside the Loop Guard window
+    harness.monitor.emit("git status")
+
+    (entry,) = harness.controller.snapshot().recents
+    assert entry.captured_at == harness.clock.now
+
+
+def test_failed_copy_back_never_blocks_the_next_real_copy(
+    make_controller: Callable[..., ControllerHarness],
+) -> None:
+    harness = make_controller()
+    harness.monitor.emit("git status")
+    harness.monitor.emit("git diff")
+    harness.clipboard.fail = True
+    harness.controller.copy_back("git status")
+    harness.clock.advance(1.0)
+
+    harness.monitor.emit("git status")
+
+    assert recents_text(harness) == ["git status", "git diff"]
+    assert harness.controller.snapshot().recents[0].captured_at == harness.clock.now
+
+
+def test_the_echo_of_a_successful_copy_back_is_never_captured_paused_or_not(
+    make_controller: Callable[..., ControllerHarness],
+) -> None:
+    harness = make_controller()
+    harness.monitor.emit("one")
+    harness.monitor.emit("two")
+
+    harness.controller.copy_back("one")
+    harness.monitor.emit("one")
+    assert recents_text(harness) == ["two", "one"]
+
+    harness.controller.pause()
+    harness.controller.copy_back("one")
+    harness.monitor.emit("one")
+    harness.controller.resume()
+    assert recents_text(harness) == ["two", "one"]
+
+
+def test_copying_text_that_is_already_a_pin_logs_the_reason_and_leaves_it_unchanged(
+    make_controller: Callable[..., ControllerHarness],
+) -> None:
+    events: list[str] = []
+    harness = make_controller(event_log=events.append)
+    harness.monitor.emit("token")
+    harness.controller.pin("token")
+    (pin,) = harness.controller.snapshot().pins
+    harness.clock.advance(5.0)
+
+    harness.monitor.emit("token")
+
+    state = harness.controller.snapshot()
+    assert state.pins == (pin,)
+    assert state.recents == ()
+    assert events == ["capture-skipped:duplicate-of-pin"]

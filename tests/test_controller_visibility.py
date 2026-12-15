@@ -163,8 +163,8 @@ def test_content_free_events_record_skips_without_clipboard_text(
     harness.monitor.emit("copy guard")
 
     assert events == [
-        "capture-skipped:sensitive-filter",
-        "capture-skipped:gate",
+        "capture-skipped:sensitive",
+        "capture-skipped:ineligible",
         "capture-skipped:pause",
         "capture-skipped:loop-guard",
     ]
