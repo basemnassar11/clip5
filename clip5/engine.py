@@ -11,7 +11,7 @@ from .models import CaptureResult, Entry, PinResult
 
 
 class HistoryEngine:
-    """Holds Pins and Recents newest first, each capped at its own capacity.
+    """Holds Pins and Recents newest first, capped at the fixed Pin Limit and Recents capacity.
 
     Deduplication is global and exact-match: capturing text that already has an
     Entry promotes a Recent to the front as a fresh Entry, while a Pin is left
@@ -19,14 +19,7 @@ class HistoryEngine:
     only evicted when the user unpins or deletes them.
     """
 
-    def __init__(
-        self,
-        capacity: int = constants.RECENTS_CAPACITY,
-        clock: Callable[[], float] = time.monotonic,
-        pin_capacity: int = constants.PINS_CAPACITY,
-    ) -> None:
-        self._capacity = max(0, capacity)
-        self._pin_capacity = max(0, pin_capacity)
+    def __init__(self, clock: Callable[[], float] = time.monotonic) -> None:
         self._clock = clock
         self._recents: list[Entry] = []
         self._pins: list[Entry] = []
@@ -39,7 +32,7 @@ class HistoryEngine:
         self._recents = [entry for entry in self._recents if entry.text != text]
         entry = Entry(text=text, captured_at=self._clock())
         self._recents.insert(0, entry)
-        del self._recents[self._capacity :]
+        del self._recents[constants.RECENTS_CAPACITY :]
         return CaptureResult.PROMOTED if known else CaptureResult.CAPTURED
 
     def pin(self, text: str) -> PinResult:
@@ -63,7 +56,7 @@ class HistoryEngine:
         entry = replace(self._pins.pop(index), pinned_at=None)
         self._recents = [item for item in self._recents if item.text != text]
         self._recents.insert(0, entry)
-        del self._recents[self._capacity :]
+        del self._recents[constants.RECENTS_CAPACITY :]
         return True
 
     def delete(self, text: str) -> bool:
@@ -82,21 +75,25 @@ class HistoryEngine:
         return True
 
     def restore(self, recents: Iterable[Entry] = (), pins: Iterable[Entry] = ()) -> None:
-        """Replace the history with sanitized entries, newest first."""
+        """Replace the history from eligible entries: the one owner of the restore policy.
+
+        Deduplication keeps text that is both a Pin and a Recent only as a Pin; each
+        section keeps its newest five; a missing pin time becomes the capture time.
+        """
         self._pins = [
             replace(entry, pinned_at=entry.pinned_at if entry.pinned_at is not None else entry.captured_at)
-            for entry in _unique(pins)[: self._pin_capacity]
+            for entry in _unique(pins)[: constants.PINS_CAPACITY]
         ]
         pinned_text = {entry.text for entry in self._pins}
         self._recents = [
             replace(entry, pinned_at=None)
-            for entry in _unique(recents, excluded=pinned_text)[: self._capacity]
+            for entry in _unique(recents, excluded=pinned_text)[: constants.RECENTS_CAPACITY]
         ]
 
     @property
     def pin_limit_reached(self) -> bool:
         """Whether the Pin Limit is reached, so another Pin would be refused."""
-        return len(self._pins) >= self._pin_capacity
+        return len(self._pins) >= constants.PINS_CAPACITY
 
     def entries(self) -> tuple[Entry, ...]:
         return tuple(self._recents)

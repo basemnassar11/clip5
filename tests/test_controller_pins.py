@@ -4,14 +4,12 @@ from __future__ import annotations
 
 import json
 from collections.abc import Callable
-from functools import partial
 from pathlib import Path
 from typing import Any
 
 import pytest
 
 from clip5 import constants
-from clip5.engine import HistoryEngine
 from clip5.storage import HistoryStore
 from conftest import ControllerHarness
 
@@ -515,21 +513,3 @@ def test_pin_limit_reached_follows_the_engines_pin_limit(
 
     harness.controller.delete(texts[0])
     assert harness.controller.snapshot().pin_limit_reached is False
-
-
-def test_pin_limit_reached_honours_a_non_default_pin_limit(
-    make_controller: Callable[..., ControllerHarness],
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    # The controller builds its own engine; give that engine a smaller Pin Limit.
-    monkeypatch.setattr(
-        "clip5.controller.HistoryEngine", partial(HistoryEngine, pin_capacity=2)
-    )
-    harness = make_controller()
-    capture(harness, "a", "b", "c")
-
-    harness.controller.pin("a")
-    assert harness.controller.snapshot().pin_limit_reached is False
-    harness.controller.pin("b")
-    assert harness.controller.snapshot().pin_limit_reached is True
-    assert harness.controller.pin("c") is False
