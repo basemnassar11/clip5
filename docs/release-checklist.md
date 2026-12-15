@@ -81,3 +81,9 @@ Remaining review notes are style/refactor judgement calls (shared atomic-write h
 ## Release decision
 
 Code and automated gates pass. The unchecked manual desktop checks above are the final sign-off before tagging a release; no known code defect blocks them.
+
+## Cut the release
+
+1. Tag the merged commit on main: `git tag -a vX.Y.Z <sha> -m "Clip5 X.Y.Z"`, then `git push origin vX.Y.Z`. The tag matches `__version__` on that commit.
+2. `gh release create vX.Y.Z --verify-tag --title "Clip5 X.Y.Z" --notes "..."`. Keep the notes short: what changed for users, and the install line.
+3. Check it logged out: `curl -sL -o /dev/null -w '%{http_code}' https://github.com/basemnassar11/clip5/releases/tag/vX.Y.Z` prints `200`.
