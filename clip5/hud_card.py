@@ -13,7 +13,7 @@ gi.require_version("Gtk", "3.0")
 from gi.repository import Gdk, GLib, Gtk, Pango
 
 from . import constants
-from .models import Entry
+from .hud_presentation import CardView
 
 CARD_TEXT_MAX_CHARS = 36
 
@@ -43,18 +43,16 @@ class EntryCard(Gtk.EventBox):
 
     def __init__(
         self,
-        entry: Entry,
+        view: CardView,
         *,
-        pinned: bool,
         on_copy_back: Callable[[str], None],
         on_pin: Action | None = None,
         on_unpin: Action | None = None,
         on_delete: Action | None = None,
-        pin_limit_reached: bool = False,
     ) -> None:
         super().__init__()
-        self._text = entry.text
-        self._pinned = pinned
+        self._view = view
+        pinned = view.pinned
         self._on_copy_back = on_copy_back
         self._on_pin = on_pin if on_pin is not None else _ignore_action
         self._on_unpin = on_unpin if on_unpin is not None else _ignore_action
@@ -65,11 +63,11 @@ class EntryCard(Gtk.EventBox):
         if pinned:
             context.add_class("clip5-pin")
         self.add_events(Gdk.EventMask.BUTTON_PRESS_MASK | Gdk.EventMask.BUTTON_RELEASE_MASK)
-        self.set_tooltip_text(entry.text[: constants.TOOLTIP_MAX_CHARS])
-        self.get_accessible().set_name(f"Copy {entry.text[:80]} to the clipboard")
+        self.set_tooltip_text(view.text[: constants.TOOLTIP_MAX_CHARS])
+        self.get_accessible().set_name(f"Copy {view.text[:80]} to the clipboard")
 
         row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
-        text = Gtk.Label(label=entry.text, xalign=0.0, yalign=0.0)
+        text = Gtk.Label(label=view.text, xalign=0.0, yalign=0.0)
         text.set_line_wrap(True)
         text.set_lines(2)
         text.set_ellipsize(Pango.EllipsizeMode.END)
@@ -92,13 +90,11 @@ class EntryCard(Gtk.EventBox):
         )
         pin_button = self._action_button(
             "Unpin" if pinned else "Pin",
-            "Unpin this entry" if pinned else "Pin this entry",
+            view.pin_tooltip,
             self._toggle_pin,
+            name=view.pin_name,
         )
-        if not pinned and pin_limit_reached:
-            pin_button.set_sensitive(False)
-            pin_button.set_tooltip_text("Pin limit reached")
-            pin_button.get_accessible().set_name("Pin limit reached")
+        pin_button.set_sensitive(view.pin_enabled)
         row.pack_end(pin_button, False, False, 0)
         row.pack_end(self._confirmation, False, False, 0)
         self.add(row)
@@ -108,12 +104,8 @@ class EntryCard(Gtk.EventBox):
         self.set_can_focus(True)
 
     @property
-    def text(self) -> str:
-        return self._text
-
-    @property
-    def pinned(self) -> bool:
-        return self._pinned
+    def view(self) -> CardView:
+        return self._view
 
     def set_confirmed(self, confirmed: bool) -> None:
         if confirmed:
@@ -133,12 +125,13 @@ class EntryCard(Gtk.EventBox):
         tooltip: str,
         action: Callable[[], None],
         *extra_classes: str,
+        name: str | None = None,
     ) -> Gtk.Button:
         button = Gtk.Button(label=label)
         button.set_relief(Gtk.ReliefStyle.NONE)
         button.set_focus_on_click(False)
         button.set_tooltip_text(tooltip)
-        button.get_accessible().set_name(tooltip)
+        button.get_accessible().set_name(name if name is not None else tooltip)
         context = button.get_style_context()
         context.add_class("clip5-action")
         for name in extra_classes:
@@ -147,22 +140,22 @@ class EntryCard(Gtk.EventBox):
         return button
 
     def _toggle_pin(self) -> None:
-        action = self._on_unpin if self._pinned else self._on_pin
-        action(self._text)
+        action = self._on_unpin if self._view.pinned else self._on_pin
+        action(self._view.text)
 
     def _delete(self) -> None:
-        self._on_delete(self._text)
+        self._on_delete(self._view.text)
 
     def _on_button_release(self, _widget: Gtk.Widget, event: object) -> bool:
         button = getattr(event, "button", 0)
         if button != 1:
             return False
-        self._on_copy_back(self._text)
+        self._on_copy_back(self._view.text)
         return True
 
     def _on_key_press(self, _widget: Gtk.Widget, event: object) -> bool:
         keyval = getattr(event, "keyval", 0)
         if keyval in (0xFF0D, 0xFF8D, 0x20):
-            self._on_copy_back(self._text)
+            self._on_copy_back(self._view.text)
             return True
         return False

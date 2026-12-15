@@ -89,6 +89,11 @@ class HistoryEngine:
             for entry in _unique(recents, excluded=pinned_text)[: self._capacity]
         ]
 
+    @property
+    def pins_full(self) -> bool:
+        """Whether the Pin Limit is reached, so another Pin would be refused."""
+        return len(self._pins) >= self._pin_capacity
+
     def entries(self) -> tuple[Entry, ...]:
         return tuple(self._recents)
 

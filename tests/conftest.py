@@ -156,6 +156,7 @@ def make_controller(
     def factory(
         *,
         capacity: int = 5,
+        pin_capacity: int = 5,
         loop_window_seconds: float = 2.0,
         history_store: HistoryStore | None = None,
         scheduler_override: FakeScheduler | None = None,
@@ -172,7 +173,7 @@ def make_controller(
         controller = ClipController(
             monitor=monitor,
             clipboard=clipboard,
-            engine=HistoryEngine(capacity=capacity, clock=clock),
+            engine=HistoryEngine(capacity=capacity, clock=clock, pin_capacity=pin_capacity),
             gate=CaptureGate(),
             loop_guard=LoopGuard(window_seconds=loop_window_seconds, clock=clock),
             filter=active_filter,
