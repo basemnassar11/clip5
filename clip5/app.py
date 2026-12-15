@@ -194,6 +194,7 @@ class Clip5Application(Gtk.Application):
                 on_unpin=self._controller.unpin,
                 on_delete=self._controller.delete,
                 on_clear_all=self._controller.clear_all,
+                on_hide=self._controller.hide,
                 initial_position=self._config.position,
                 on_position_changed=self._remember_position,
             )
