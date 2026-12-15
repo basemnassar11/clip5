@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import json
 import math
-from collections.abc import Iterable, Mapping
+from collections.abc import Iterable
 from pathlib import Path
 
 from . import private_files
@@ -21,9 +21,9 @@ HISTORY_FILENAME = "history.json"
 DATA_DIRECTORY = "clip5"
 
 
-def default_history_path(environ: Mapping[str, str] | None = None) -> Path:
+def default_history_path() -> Path:
     """Return ``$XDG_DATA_HOME/clip5/history.json`` or the libdir fallback."""
-    return private_files.xdg_data_home(environ) / DATA_DIRECTORY / HISTORY_FILENAME
+    return private_files.xdg_data_home() / DATA_DIRECTORY / HISTORY_FILENAME
 
 
 class HistoryStore:

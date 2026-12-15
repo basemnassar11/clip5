@@ -181,12 +181,13 @@ def test_toggles_flip_state_and_report_it(integrations: Integrations) -> None:
 
 
 def test_failed_shortcut_toggle_reports_real_state_and_logs_without_content(
-    integrations: Integrations, gsettings: InMemoryGSettings
+    gsettings: InMemoryGSettings, autostart_path: Path
 ) -> None:
     gsettings.fail_writes = True
     log = RecordingLog()
+    integrations = Integrations(gsettings, autostart_path, LAUNCHER, log)  # type: ignore[arg-type]
 
-    assert integrations.toggle_shortcut(log) is False  # type: ignore[arg-type]
+    assert integrations.toggle_shortcut() is False
 
     assert log.warnings == [("shortcut-toggle-failed", "ShortcutError")]
 
@@ -195,10 +196,12 @@ def test_failed_autostart_toggle_reports_real_state_and_logs_without_content(
     gsettings: InMemoryGSettings, tmp_path: Path
 ) -> None:
     (tmp_path / "blocker").write_text("not a directory")
-    integrations = Integrations(gsettings, tmp_path / "blocker" / "x.desktop", LAUNCHER)
     log = RecordingLog()
+    integrations = Integrations(
+        gsettings, tmp_path / "blocker" / "x.desktop", LAUNCHER, log  # type: ignore[arg-type]
+    )
 
-    assert integrations.toggle_autostart(log) is False  # type: ignore[arg-type]
+    assert integrations.toggle_autostart() is False
 
     assert [event for event, _ in log.warnings] == ["autostart-toggle-failed"]
     assert "x.desktop" not in str(log.warnings)

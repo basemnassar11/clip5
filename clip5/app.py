@@ -58,11 +58,11 @@ class Clip5Application(Gtk.Application):
         self._window: HudWindow | None = None
         self._controller: ClipController | None = None
         self._tray: Clip5Tray | None = None
-        self._integrations: Integrations = for_system()
+        self._log: ApplicationLog = create_log()
+        self._integrations: Integrations = for_system(self._log)
         self._config_store = ConfigStore()
         self._config = Config()
         self._signal_sources: dict[int, int] = {}
-        self._log: ApplicationLog = create_log()
         self._holding = False
 
     def do_startup(self) -> None:  # noqa: N802 - GTK vfunc name

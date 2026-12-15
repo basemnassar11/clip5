@@ -36,9 +36,7 @@ def xdg_state_home(environ: Mapping[str, str] | None = None) -> Path:
     return _home("XDG_STATE_HOME", ".local/state", environ)
 
 
-def read_json_object(
-    path: Path, clock: Callable[[], float] = time.time
-) -> dict[str, object] | None:
+def read_json_object(path: Path) -> dict[str, object] | None:
     """Return the JSON object in ``path``, or None when there is no usable document.
 
     A missing or unreadable file is never renamed. Invalid UTF-8, invalid JSON
@@ -47,17 +45,17 @@ def read_json_object(
     try:
         raw = path.read_text(encoding="utf-8")
     except UnicodeDecodeError:
-        set_aside(path, clock)
+        set_aside(path)
         return None
     except OSError:
         return None
     try:
         document = json.loads(raw)
     except ValueError:
-        set_aside(path, clock)
+        set_aside(path)
         return None
     if not isinstance(document, dict):
-        set_aside(path, clock)
+        set_aside(path)
         return None
     return document
 
@@ -74,14 +72,13 @@ def set_aside(path: Path, clock: Callable[[], float] = time.time) -> None:
         os.replace(path, target)
 
 
-def write_private_file(path: Path, content: str | bytes, *, own_directory: bool = True) -> None:
+def write_private_file(path: Path, content: str, *, own_directory: bool = True) -> None:
     """Atomically write ``content`` to ``path`` with mode 0600.
 
     A missing directory is created 0700. An existing directory is tightened to
     0700 only when ``own_directory`` (Clip5's own); a failure to tighten is
     ignored. Any other failure is raised and leaves no temporary file behind.
     """
-    data = content.encode("utf-8") if isinstance(content, str) else content
     directory = path.parent
     directory.mkdir(mode=DIRECTORY_MODE, parents=True, exist_ok=True)
     if own_directory:
@@ -92,7 +89,7 @@ def write_private_file(path: Path, content: str | bytes, *, own_directory: bool 
     temporary = Path(temp_name)
     try:
         with os.fdopen(descriptor, "wb") as handle:
-            handle.write(data)
+            handle.write(content.encode("utf-8"))
             handle.flush()
             os.fsync(handle.fileno())
         os.chmod(temporary, FILE_MODE)
