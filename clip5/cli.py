@@ -245,7 +245,7 @@ def _run_archive(query: str | None) -> int:
             when = time.strftime("%Y-%m-%d %H:%M", time.localtime(record.last_seen))
             print(f"{record.id:>5}  {when}  ×{record.count:<3}  {_preview(record.text)}")
     except sqlite3.Error as error:
-        print(f"clip5: could not read the Archive: {error}", file=sys.stderr)
+        print(f"clip5: could not use the Archive: {error}", file=sys.stderr)
         return 1
     finally:
         archive.close()

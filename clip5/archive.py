@@ -70,15 +70,15 @@ class Archive:
             )
         self._trim()
 
-    def search(self, query: str, limit: int | None = None) -> list[ArchiveRecord]:
+    def search(self, query: str) -> list[ArchiveRecord]:
         """Records containing ``query``, ignoring case, newest last-seen first."""
         connection = self._connect(create=False)
         if connection is None:
             return []
         rows = connection.execute(
             "SELECT id, text, first_seen, last_seen, count FROM records "
-            "WHERE contains_folded(text, ?) ORDER BY last_seen DESC, id DESC LIMIT ?",
-            (query.casefold(), -1 if limit is None else limit),
+            "WHERE contains_folded(text, ?) ORDER BY last_seen DESC, id DESC",
+            (query.casefold(),),
         )
         return [ArchiveRecord(*row) for row in rows]
 

@@ -18,7 +18,7 @@ from .archive import Archive
 from .capture import Capture, ClipboardMonitor, ClipboardWriter, LoopGuard, OutcomeKind
 from .config import Config
 from .engine import HistoryEngine
-from .models import HUDState, PinResult
+from .models import CaptureResult, HUDState, PinResult
 from .sensitive import SensitiveFilter
 from .storage import HistoryStore
 
@@ -87,7 +87,7 @@ class ClipController:
         if self._started:
             return
         restored = self._restore_history()
-        self._archive_safely(lambda archive: archive.open())
+        self._archive_safely(Archive.open)
         self._monitor.start(self.on_clipboard_text)
         self._started = True
         if restored:
@@ -162,11 +162,14 @@ class ClipController:
 
     def on_clipboard_text(self, payload: object) -> None:
         outcome = self._capture.decide(payload, paused=self._paused)
+        repeat_of_pin = outcome.reason == CaptureResult.DUPLICATE_OF_PIN
+        if outcome.kind is not OutcomeKind.SKIPPED or repeat_of_pin:
+            # Every Capture is archived, including a repeat of a Pin that the HUD ignores.
+            assert isinstance(payload, str)
+            now = self._wall_clock()
+            self._archive_safely(lambda archive: archive.record(payload, now))
         if outcome.kind is OutcomeKind.SKIPPED:
             return self._record(f"capture-skipped:{outcome.reason}")
-        assert isinstance(payload, str)
-        now = self._wall_clock()
-        self._archive_safely(lambda archive: archive.record(payload, now))
         self._history_changed()
 
     def pin(self, text: str) -> bool:
@@ -198,7 +201,8 @@ class ClipController:
         if self._engine.clear():
             self._history_changed()
 
-    def copy_back(self, text: str) -> None:
+    def copy_back(self, text: str) -> bool:
+        """Write an Entry to the clipboard, reporting whether the write succeeded."""
         self._capture.arm(text)
         try:
             self._clipboard.write_text(text)
@@ -206,7 +210,7 @@ class ClipController:
             self._capture.disarm()
             self._copied_text = None
             self._set_notice(constants.COPY_FAILED_NOTICE)
-            return
+            return False
         self._clear_notice(notify=False)  # the notification below covers it
         self._copied_text = text
         self._confirmation_serial += 1
@@ -216,9 +220,10 @@ class ClipController:
             lambda: self._expire_confirmation(serial),
         )
         self._notify()
+        return True
 
     def copy_archived(self, record_id: int) -> bool:
-        """Copy-back an archived record's text, enabled or not; False when it is unknown."""
+        """Copy-back an archived record's text, enabled or not; False when it is unknown or the write fails."""
         reader = Archive(self._archive_path)
         try:
             record = reader.get(record_id)
@@ -227,10 +232,7 @@ class ClipController:
             return False
         finally:
             reader.close()
-        if record is None:
-            return False
-        self.copy_back(record.text)
-        return True
+        return record is not None and self.copy_back(record.text)
 
     def clear_confirmation(self) -> None:
         self._clear_notice()

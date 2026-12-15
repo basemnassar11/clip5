@@ -14,13 +14,13 @@ from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any
 
-from . import private_files
+from . import constants, private_files
 
 CONFIG_VERSION = 1
 CONFIG_DIR_NAME = "clip5"
 CONFIG_FILE_NAME = "config.json"
 MAX_WINDOW_COORDINATE = 32_767
-DEFAULT_LIMIT = 5
+DEFAULT_LIMIT = constants.RECENTS_CAPACITY  # also the default Pin Limit
 MAX_LIMIT = 20
 DEFAULT_ARCHIVE_MAX_RECORDS = 1000
 

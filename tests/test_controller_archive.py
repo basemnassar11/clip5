@@ -139,3 +139,20 @@ def test_an_unknown_archive_id_copies_nothing(make_controller: Make) -> None:
 
     assert not harness.controller.copy_archived(999)
     assert harness.clipboard.writes == []
+
+
+def test_a_repeat_of_a_pin_still_updates_its_record(make_controller: Make, archive_path: Path) -> None:
+    harness = make_controller(config=ON)
+    capture(harness, "hello")
+    harness.controller.pin("hello")
+    capture(harness, "hello")
+
+    assert records(archive_path) == [("hello", 1010.0, 1020.0, 2)]
+
+
+def test_a_failed_archive_copy_reports_failure(make_controller: Make) -> None:
+    harness = make_controller(config=ON)
+    capture(harness, "a")
+    harness.clipboard.fail = True
+
+    assert not harness.controller.copy_archived(1)

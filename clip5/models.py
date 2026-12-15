@@ -5,6 +5,8 @@ from __future__ import annotations
 from dataclasses import dataclass
 from enum import StrEnum
 
+from . import constants
+
 
 class CaptureResult(StrEnum):
     """What the history engine did with Captured text (values appear in the event log)."""
@@ -51,8 +53,8 @@ class HUDState:
     visible: bool = False
     pin_limit_reached: bool = False
     collapsed: bool = False
-    recents_capacity: int = 5
-    pin_limit: int = 5
+    recents_capacity: int = constants.RECENTS_CAPACITY
+    pin_limit: int = constants.PINS_CAPACITY
 
     @property
     def count(self) -> int:
