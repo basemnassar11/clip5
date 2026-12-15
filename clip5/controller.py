@@ -12,7 +12,7 @@ from collections.abc import Callable
 from typing import TypeAlias
 
 from . import constants
-from .capture import CaptureGate, ClipboardMonitor, ClipboardWriter, LoopGuard
+from .capture import Capture, ClipboardMonitor, ClipboardWriter, LoopGuard
 from .config import Config
 from .engine import HistoryEngine
 from .models import HUDState
@@ -45,12 +45,11 @@ class ClipController:
         self._monitor = monitor
         self._clipboard = clipboard
         self._engine = HistoryEngine(clock=wall_clock)
-        self._gate = CaptureGate()
-        self._loop_guard = LoopGuard(clock=monotonic_clock)
         self._filter = SensitiveFilter(
             enabled=config.sensitive_filter_enabled,
             patterns=config.filter_patterns,
         )
+        self._capture = Capture(self._engine, self._filter, LoopGuard(clock=monotonic_clock))
         self._schedule = schedule
         self._store = store
         self._event_log = event_log
@@ -129,16 +128,9 @@ class ClipController:
             self.show()
 
     def on_clipboard_text(self, payload: object) -> None:
-        if self._paused:
-            return self._record("capture-skipped:pause")
-        if not isinstance(payload, str) or not self._gate.accepts(payload):
-            return self._record("capture-skipped:gate")
-        if self._filter.is_sensitive(payload):
-            return self._record("capture-skipped:sensitive-filter")
-        if self._loop_guard.suppresses(payload):
-            return self._record("capture-skipped:loop-guard")
-        if not self._engine.capture(payload):
-            return
+        outcome = self._capture.decide(payload, paused=self._paused)
+        if outcome.kind == "skipped":
+            return self._record(f"capture-skipped:{outcome.reason}")
         self._history_changed()
 
     def pin(self, text: str) -> bool:
@@ -168,10 +160,11 @@ class ClipController:
             self._history_changed()
 
     def copy_back(self, text: str) -> None:
-        self._loop_guard.record(text)
+        self._capture.arm(text)
         try:
             self._clipboard.write_text(text)
         except Exception:
+            self._capture.disarm()
             self._copied_text = None
             self._copy_error = True
             if self._schedule is not None:

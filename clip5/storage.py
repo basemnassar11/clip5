@@ -16,6 +16,7 @@ from collections.abc import Iterable, Mapping
 from pathlib import Path
 
 from . import constants
+from .capture import is_eligible
 from .models import Entry, HistoryData
 
 HISTORY_VERSION = 1
@@ -134,7 +135,7 @@ def _sanitize(
         if not isinstance(item, dict):
             continue
         text = item.get("text")
-        if not isinstance(text, str) or not _valid_text(text) or text in seen:
+        if not isinstance(text, str) or not is_eligible(text) or text in seen:
             continue
         seen.add(text)
         captured_at = _capture_time(item.get("captured_at"))
@@ -143,16 +144,6 @@ def _sanitize(
             Entry(text=text, captured_at=captured_at, pinned_at=pinned_at)
         )
     return entries
-
-
-def _valid_text(text: str) -> bool:
-    if not text or not text.strip() or "\x00" in text:
-        return False
-    try:
-        encoded = text.encode("utf-8")
-    except UnicodeEncodeError:
-        return False
-    return len(encoded) <= constants.MAX_ENTRY_BYTES
 
 
 def _capture_time(value: object) -> float:
