@@ -211,11 +211,12 @@ class HudView(Gtk.Box):
         shown = present(state)
         self._count.set_text(shown.count_label)
         self._render_pause(shown)
-        self._sync_hooks(self._pins_box, shown.pins, constants.PINS_CAPACITY, EMPTY_HOOK_LABEL)
+        pin_limit, capacity = state.pin_limit, state.recents_capacity
+        self._sync_hooks(self._pins_box, shown.pins, pin_limit, EMPTY_HOOK_LABEL)
         first_hook = FIRST_RUN_LABEL if shown.empty else EMPTY_HOOK_LABEL
-        self._sync_hooks(self._recents_box, shown.recents, constants.RECENTS_CAPACITY, first_hook)
-        self._pins_fill.set_text(f"{len(shown.pins)} / {constants.PINS_CAPACITY}")
-        self._recents_fill.set_text(f"{len(shown.recents)} / {constants.RECENTS_CAPACITY}")
+        self._sync_hooks(self._recents_box, shown.recents, capacity, first_hook)
+        self._pins_fill.set_text(f"{len(shown.pins)} / {pin_limit}")
+        self._recents_fill.set_text(f"{len(shown.recents)} / {capacity}")
         self._clear_button.set_sensitive(shown.clear_enabled)
         self._pill.render(shown)
         self.apply_collapsed(shown.collapsed)

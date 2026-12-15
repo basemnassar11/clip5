@@ -87,6 +87,15 @@ STATES = {
         notice="Copy failed, click the Entry to try again",
         visible=True,
     ),
+    "limits-1": HUDState(
+        pins=PINS[:1], recents=RECENTS[:1], recents_capacity=1, pin_limit=1,
+        pin_limit_reached=True, visible=True,
+    ),
+    "limits-20": HUDState(
+        pins=_entries(*(f"pin {n}" for n in range(20))),
+        recents=_entries(*(f"recent {n}" for n in range(12))),
+        recents_capacity=20, pin_limit=20, pin_limit_reached=True, visible=True,
+    ),
 }
 
 

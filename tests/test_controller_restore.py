@@ -24,7 +24,7 @@ def write_history(path: Path, pins: list[object], recents: list[object]) -> None
     path.write_text(json.dumps(document), encoding="utf-8")
 
 
-def test_more_than_five_pins_and_recents_restore_the_newest_five_of_each(
+def test_more_than_five_recents_restore_the_newest_five_and_every_pin_is_kept(
     make_controller: Make, history_path: Path
 ) -> None:
     write_history(
@@ -35,7 +35,7 @@ def test_more_than_five_pins_and_recents_restore_the_newest_five_of_each(
 
     state = make_controller().controller.snapshot()
 
-    assert [e.text for e in state.pins] == [f"pin-{n}" for n in range(5)]
+    assert [e.text for e in state.pins] == [f"pin-{n}" for n in range(7)]
     assert [e.text for e in state.recents] == [f"recent-{n}" for n in range(5)]
 
 
@@ -54,7 +54,7 @@ def test_text_in_both_pins_and_recents_restores_as_a_pin_only(
     assert [e.text for e in state.recents] == ["only-recent"]
 
 
-def test_a_recent_matching_a_pin_dropped_by_the_pin_limit_stays_a_recent(
+def test_a_recent_matching_a_pin_over_the_pin_limit_restores_as_a_pin_only(
     make_controller: Make, history_path: Path
 ) -> None:
     write_history(
@@ -65,8 +65,8 @@ def test_a_recent_matching_a_pin_dropped_by_the_pin_limit_stays_a_recent(
 
     state = make_controller().controller.snapshot()
 
-    assert [e.text for e in state.pins] == [f"pin-{n}" for n in range(5)]
-    assert [e.text for e in state.recents] == ["pin-5"]
+    assert [e.text for e in state.pins] == [f"pin-{n}" for n in range(6)]
+    assert state.recents == ()
 
 
 def test_a_pin_without_a_pin_time_gets_its_capture_time_and_recents_carry_none(

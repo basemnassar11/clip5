@@ -20,6 +20,9 @@ CONFIG_VERSION = 1
 CONFIG_DIR_NAME = "clip5"
 CONFIG_FILE_NAME = "config.json"
 MAX_WINDOW_COORDINATE = 32_767
+DEFAULT_LIMIT = 5
+MAX_LIMIT = 20
+DEFAULT_ARCHIVE_MAX_RECORDS = 1000
 
 
 @dataclass(frozen=True, slots=True)
@@ -30,6 +33,8 @@ class Config:
     window_y: int | None = None
     sensitive_filter_enabled: bool = True
     filter_patterns: tuple[str, ...] = ()
+    recents_capacity: int = DEFAULT_LIMIT
+    pin_limit: int = DEFAULT_LIMIT
 
     @property
     def position(self) -> tuple[int, int] | None:
@@ -52,6 +57,13 @@ def _valid_coordinate(value: object) -> bool:
         and not isinstance(value, bool)
         and -MAX_WINDOW_COORDINATE <= value <= MAX_WINDOW_COORDINATE
     )
+
+
+def _limit(value: object) -> int:
+    """A Recents Capacity or Pin Limit: an integer 1-20, else the default five."""
+    if isinstance(value, int) and not isinstance(value, bool) and 1 <= value <= MAX_LIMIT:
+        return value
+    return DEFAULT_LIMIT
 
 
 def _config_from_mapping(data: Mapping[str, Any]) -> Config:
@@ -77,6 +89,8 @@ def _config_from_mapping(data: Mapping[str, Any]) -> Config:
         window_y=y if has_position else None,
         sensitive_filter_enabled=enabled,
         filter_patterns=patterns,
+        recents_capacity=_limit(data.get("recents_capacity")),
+        pin_limit=_limit(data.get("pin_limit")),
     )
 
 
@@ -109,6 +123,8 @@ class ConfigStore:
             "window_y": config.window_y,
             "sensitive_filter_enabled": config.sensitive_filter_enabled,
             "filter_patterns": list(config.filter_patterns),
+            "recents_capacity": config.recents_capacity,
+            "pin_limit": config.pin_limit,
         }
         private_files.write_private_file(
             self._path, json.dumps(payload, indent=2, sort_keys=True) + "\n"

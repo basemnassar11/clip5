@@ -11,7 +11,7 @@ from .models import CaptureResult, Entry, PinResult
 
 
 class HistoryEngine:
-    """Holds Pins and Recents newest first, capped at the fixed Pin Limit and Recents capacity.
+    """Holds Pins and Recents newest first, capped at the Recents Capacity; the Pin Limit refuses new Pins.
 
     Deduplication is global and exact-match: capturing text that already has an
     Entry promotes a Recent to the front as a fresh Entry, while a Pin is left
@@ -19,8 +19,16 @@ class HistoryEngine:
     only evicted when the user unpins or deletes them.
     """
 
-    def __init__(self, clock: Callable[[], float] = time.monotonic) -> None:
+    def __init__(
+        self,
+        clock: Callable[[], float] = time.monotonic,
+        *,
+        recents_capacity: int = constants.RECENTS_CAPACITY,
+        pin_limit: int = constants.PINS_CAPACITY,
+    ) -> None:
         self._clock = clock
+        self.recents_capacity = recents_capacity
+        self.pin_limit = pin_limit
         self._recents: list[Entry] = []
         self._pins: list[Entry] = []
 
@@ -32,7 +40,7 @@ class HistoryEngine:
         self._recents = [entry for entry in self._recents if entry.text != text]
         entry = Entry(text=text, captured_at=self._clock())
         self._recents.insert(0, entry)
-        del self._recents[constants.RECENTS_CAPACITY :]
+        del self._recents[self.recents_capacity :]
         return CaptureResult.PROMOTED if known else CaptureResult.CAPTURED
 
     def pin(self, text: str) -> PinResult:
@@ -56,7 +64,7 @@ class HistoryEngine:
         entry = replace(self._pins.pop(index), pinned_at=None)
         self._recents = [item for item in self._recents if item.text != text]
         self._recents.insert(0, entry)
-        del self._recents[constants.RECENTS_CAPACITY :]
+        del self._recents[self.recents_capacity :]
         return True
 
     def delete(self, text: str) -> bool:
@@ -78,22 +86,23 @@ class HistoryEngine:
         """Replace the history from eligible entries: the one owner of the restore policy.
 
         Deduplication keeps text that is both a Pin and a Recent only as a Pin; each
-        section keeps its newest five; a missing pin time becomes the capture time.
+        Recents keep the newest Recents Capacity; every Pin is kept, even over the
+        Pin Limit, which then refuses new Pins. A missing pin time becomes the capture time.
         """
         self._pins = [
             replace(entry, pinned_at=entry.pinned_at if entry.pinned_at is not None else entry.captured_at)
-            for entry in _unique(pins)[: constants.PINS_CAPACITY]
+            for entry in _unique(pins)
         ]
         pinned_text = {entry.text for entry in self._pins}
         self._recents = [
             replace(entry, pinned_at=None)
-            for entry in _unique(recents, excluded=pinned_text)[: constants.RECENTS_CAPACITY]
+            for entry in _unique(recents, excluded=pinned_text)[: self.recents_capacity]
         ]
 
     @property
     def pin_limit_reached(self) -> bool:
         """Whether the Pin Limit is reached, so another Pin would be refused."""
-        return len(self._pins) >= constants.PINS_CAPACITY
+        return len(self._pins) >= self.pin_limit
 
     def entries(self) -> tuple[Entry, ...]:
         return tuple(self._recents)

@@ -44,7 +44,11 @@ class ClipController:
         """
         self._monitor = monitor
         self._clipboard = clipboard
-        self._engine = HistoryEngine(clock=wall_clock)
+        self._engine = HistoryEngine(
+            clock=wall_clock,
+            recents_capacity=config.recents_capacity,
+            pin_limit=config.pin_limit,
+        )
         self._filter = SensitiveFilter(
             enabled=config.sensitive_filter_enabled,
             patterns=config.filter_patterns,
@@ -211,6 +215,8 @@ class ClipController:
             visible=self._visible,
             pin_limit_reached=self._engine.pin_limit_reached,
             collapsed=self._collapsed,
+            recents_capacity=self._engine.recents_capacity,
+            pin_limit=self._engine.pin_limit,
         )
 
     def subscribe(self, listener: Callable[[HUDState], None]) -> Callable[[], None]:

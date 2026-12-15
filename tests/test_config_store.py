@@ -110,3 +110,21 @@ def test_default_path_follows_xdg_config_home(tmp_path: Path) -> None:
     assert default_config_path({"XDG_CONFIG_HOME": str(tmp_path)}) == (
         tmp_path / "clip5" / "config.json"
     )
+
+
+@pytest.mark.parametrize("key", ["recents_capacity", "pin_limit"])
+@pytest.mark.parametrize("value", [1, 12, 20])
+def test_limits_load_and_round_trip(tmp_path: Path, key: str, value: int) -> None:
+    store = write(tmp_path / "config.json", {key: value})
+    config = store.load()
+    assert getattr(config, key) == value
+
+    store.save(config)
+    assert store.load() == config
+
+
+@pytest.mark.parametrize("key", ["recents_capacity", "pin_limit"])
+@pytest.mark.parametrize("value", [None, True, 2.5, "3", 0, 21, -1])
+def test_bad_limits_fall_back_to_five(tmp_path: Path, key: str, value: object) -> None:
+    document = {} if value is None else {key: value}
+    assert getattr(write(tmp_path / "config.json", document).load(), key) == 5

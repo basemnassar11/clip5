@@ -51,6 +51,8 @@ class HUDState:
     visible: bool = False
     pin_limit_reached: bool = False
     collapsed: bool = False
+    recents_capacity: int = 5
+    pin_limit: int = 5
 
     @property
     def count(self) -> int:
