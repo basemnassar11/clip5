@@ -113,6 +113,10 @@ class Clip5Application(Gtk.Application):
                 application=self,
                 on_copy_back=self._controller.copy_back,
                 on_toggle_pause=self._controller.toggle_pause,
+                on_pin=self._controller.pin,
+                on_unpin=self._controller.unpin,
+                on_delete=self._controller.delete,
+                on_clear_all=self._controller.clear_all,
                 initial_position=self._config.position,
                 on_position_changed=self._remember_position,
             )

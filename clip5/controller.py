@@ -102,9 +102,33 @@ class ClipController:
         if self._loop_guard.suppresses(payload):
             return
         self._engine.capture(payload)
-        self._history_dirty = True
-        self._schedule_save()
-        self._notify()
+        self._history_changed()
+
+    def pin(self, text: str) -> bool:
+        """Protect an Entry from eviction, reporting whether the Pin was taken."""
+        if not self._engine.pin(text):
+            return False
+        self._history_changed()
+        return True
+
+    def unpin(self, text: str) -> bool:
+        """Return a Pin to the front of Recents."""
+        if not self._engine.unpin(text):
+            return False
+        self._history_changed()
+        return True
+
+    def delete(self, text: str) -> bool:
+        """Remove one Entry from Pins or Recents."""
+        if not self._engine.delete(text):
+            return False
+        self._history_changed()
+        return True
+
+    def clear_all(self) -> None:
+        """Remove every Entry from Pins and Recents."""
+        if self._engine.clear():
+            self._history_changed()
 
     def copy_back(self, text: str) -> None:
         self._loop_guard.record(text)
@@ -125,7 +149,7 @@ class ClipController:
     def snapshot(self) -> HUDState:
         return HUDState(
             recents=self._engine.entries(),
-            pins=(),
+            pins=self._engine.pins(),
             paused=self._paused,
             copied_text=self._copied_text,
             visible=self._visible,
@@ -141,6 +165,11 @@ class ClipController:
                 pass
 
         return unsubscribe
+
+    def _history_changed(self) -> None:
+        self._history_dirty = True
+        self._schedule_save()
+        self._notify()
 
     def _restore_history(self) -> bool:
         if self._store is None:
